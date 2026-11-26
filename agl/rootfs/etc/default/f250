@@ -50,10 +50,14 @@ START=0
 #            drive, the recorder stops rather than write to the SD card.
 DATA_DRIVE=0
 # BOOT_KEY_IGNORE_S  power-manager: seconds after boot in which the power key
-#            is ignored (the DCDC-USB's ON pulse). An example value: tune it
-#            once H21 measures the ON pulse; keep it shorter than the
-#            supply's OFFDELAY. After editing: systemctl restart f250-power-manager
-BOOT_KEY_IGNORE_S=30
+#            is ignored (a late ON pulse from the DCDC-USB). Keep it shorter
+#            than the supply's OFFDELAY (5 s with the 5 s / 60 s preset), or a
+#            quick key cycle's off-pulse is ignored and HARDOFF cuts the Pi.
+#            With PSW on BCM4 the ON pulse comes before Linux (bench-log
+#            2026-11-25), and power-manager starts about 8 s after boot, so any
+#            value under that ends the window at once. An example value.
+#            After editing: systemctl restart f250-power-manager
+BOOT_KEY_IGNORE_S=3
 # Day/night and the backlight (power-manager, ADR-0028). Every value is an
 #            example to tune. After editing: systemctl restart f250-power-manager
 # DISPLAY_LATITUDE, DISPLAY_LONGITUDE  where the truck is, in degrees (north

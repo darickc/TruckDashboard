@@ -3,7 +3,8 @@
 # settings from /etc/default/f250.
 #
 #   BOOT_KEY_IGNORE_S   seconds after boot in which the power key is ignored
-#       (the DCDC-USB's ON pulse). Default 30 (the unit), an example value.
+#       (a late ON pulse from the DCDC-USB). Default 3 (the unit), an example
+#       value shorter than the supply's 5 s OFFDELAY.
 #   CAMERA_MANAGER      where the 5-way switch's long presses go (a camera).
 #       Empty: only logged.
 #   AUDIO_MANAGER       where its short presses go (media and calls,
@@ -39,7 +40,7 @@ STATE="${F250_POWER_STATE:-/var/lib/f250-power/display}"
 LOCATION="${F250_POWER_LOCATION:-/var/lib/f250-power/location}"
 SWITCH="${F250_POWER_SWITCH:-/var/lib/f250-power/switch}"
 
-args=(--boot-key-ignore-s "${BOOT_KEY_IGNORE_S:-30}")
+args=(--boot-key-ignore-s "${BOOT_KEY_IGNORE_S:-3}")
 if [[ -n "${CAMERA_MANAGER:-}" ]]; then
   args+=(--camera-manager "$CAMERA_MANAGER")
 fi

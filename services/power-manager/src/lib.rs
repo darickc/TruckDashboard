@@ -3,15 +3,16 @@
 //! The mini-box DCDC-USB is the only authority on power timing
 //! ([ADR-0013](../../../docs/architecture/adr/0013-dcdc-usb-power-supply.md)).
 //! When the ignition goes off it waits OFFDELAY, then pulses its PSW output,
-//! which is wired to the Pi 5's J2 power-button pads. To Linux that is a
-//! `KEY_POWER` press on the power button's input device, the same as the
-//! onboard button. The supply's USB port isn't connected, so the Pi never
+//! which pulls BCM4 to ground (not J2: ADR-0013 amendment 2026-11-25). A
+//! `gpio-key` overlay makes that a `KEY_POWER` press on its own input
+//! device, read the same as the onboard button's. The supply's USB port isn't connected, so the Pi never
 //! sees the ignition itself.
 //!
 //! The rules ([power-states.md](../../../docs/architecture/power-states.md)):
 //!
 //! - A press inside the boot window (`boot_key_ignore_s` after the kernel
-//!   started) is ignored: it is the supply's ON pulse.
+//!   started) is ignored: a late ON pulse from the supply. Its usual ON pulse
+//!   comes before Linux, so nothing reads it.
 //! - Any later press shuts the Pi down. There is nothing to cancel it.
 //! - The boot window ends on time alone, so a service that never gets ready
 //!   can't stop the key-off pulse from working.
@@ -41,8 +42,8 @@
 //!
 //! Status: the power key is unit-tested `[SIM]`, and `[BENCH]` on the Pi 5
 //! with its own button (bench-log 2026-11-09): presses after the window power
-//! off, a press inside it is ignored. The DCDC-USB's PSW on J2 isn't wired
-//! yet. The camera switch is `[SIM]` only: the `gpio-key` overlays haven't run
+//! off, a press inside it is ignored. The DCDC-USB's PSW pulse on BCM4
+//! hasn't been seen yet. The camera switch is `[SIM]` only: the `gpio-key` overlays haven't run
 //! on the Pi, and the link to camera-manager is tested against a fake server.
 //! Day/night and the backlight are `[SIM]`: unit-tested against a fake sysfs.
 

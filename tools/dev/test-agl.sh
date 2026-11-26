@@ -409,13 +409,13 @@ PSTUB="$T/power-manager"
 printf '#!/bin/sh\necho "$@"\n' >"$PSTUB"; chmod +x "$PSTUB"
 pm() { env -i PATH="$PATH" F250_POWER_BIN="$PSTUB" "$@" bash agl/rootfs/opt/f250/libexec/power-start 2>/dev/null; }
 PBASE='--display-listen unix:/run/f250-power/power.sock --display-state /var/lib/f250-power/display --switch-state /var/lib/f250-power/switch'
-check "nothing set: the boot window default, the display API" "[[ \"\$(pm)\" == \"--boot-key-ignore-s 30 $PBASE\" ]]"
-check "empty display settings: none passed" "[[ \"\$(pm BOOT_KEY_IGNORE_S=30 CAMERA_MANAGER=unix:/run/f250-camera/camera.sock DISPLAY_LATITUDE= DISPLAY_LONGITUDE= DISPLAY_FALLBACK= DISPLAY_BACKLIGHT=)\" == \"--boot-key-ignore-s 30 --camera-manager unix:/run/f250-camera/camera.sock $PBASE\" ]]"
-check "display settings passed as --name=value (negatives safe)" "[[ \"\$(pm DISPLAY_LATITUDE=39.74 DISPLAY_LONGITUDE=-104.99 DISPLAY_NIGHT_BELOW_DEG=-4 DISPLAY_HYSTERESIS_DEG=1 DISPLAY_FALLBACK=night DISPLAY_TRUST_CLOCK=always DISPLAY_MIN_BRIGHTNESS_PCT=15 DISPLAY_BACKLIGHT=10-0045)\" == \"--boot-key-ignore-s 30 $PBASE --latitude=39.74 --longitude=-104.99 --night-below-deg=-4 --hysteresis-deg=1 --fallback=night --trust-clock=always --min-brightness-pct=15 --backlight=10-0045\" ]]"
+check "nothing set: the boot window default, the display API" "[[ \"\$(pm)\" == \"--boot-key-ignore-s 3 $PBASE\" ]]"
+check "empty display settings: none passed" "[[ \"\$(pm BOOT_KEY_IGNORE_S=3 CAMERA_MANAGER=unix:/run/f250-camera/camera.sock DISPLAY_LATITUDE= DISPLAY_LONGITUDE= DISPLAY_FALLBACK= DISPLAY_BACKLIGHT=)\" == \"--boot-key-ignore-s 3 --camera-manager unix:/run/f250-camera/camera.sock $PBASE\" ]]"
+check "display settings passed as --name=value (negatives safe)" "[[ \"\$(pm DISPLAY_LATITUDE=39.74 DISPLAY_LONGITUDE=-104.99 DISPLAY_NIGHT_BELOW_DEG=-4 DISPLAY_HYSTERESIS_DEG=1 DISPLAY_FALLBACK=night DISPLAY_TRUST_CLOCK=always DISPLAY_MIN_BRIGHTNESS_PCT=15 DISPLAY_BACKLIGHT=10-0045)\" == \"--boot-key-ignore-s 3 $PBASE --latitude=39.74 --longitude=-104.99 --night-below-deg=-4 --hysteresis-deg=1 --fallback=night --trust-clock=always --min-brightness-pct=15 --backlight=10-0045\" ]]"
 check "no camera-manager: moves only logged" "! pm CAMERA_MANAGER= | grep -q -- --camera-manager"
-check "5-way switch: short presses to audio-manager (ADR-0051)" "[[ \"\$(pm AUDIO_MANAGER=unix:/run/f250-audio/audio.sock)\" == \"--boot-key-ignore-s 30 --audio-manager unix:/run/f250-audio/audio.sock $PBASE\" ]] && ! pm AUDIO_MANAGER= | grep -q -- --audio-manager"
-check "5-way switch: a whole-number long press passed, anything else left out" "[[ \"\$(pm SWITCH_LONG_PRESS_MS=700)\" == \"--boot-key-ignore-s 30 $PBASE --switch-long-press-ms=700\" ]] && [[ \"\$(pm SWITCH_LONG_PRESS_MS=0.7s)\" == \"--boot-key-ignore-s 30 $PBASE\" ]]"
-check "navigation: GPS position and the kept location (ADR-0028 amendment)" "[[ \"\$(pm DISPLAY_NAVIGATION=unix:/run/f250-nav/nav.sock)\" == \"--boot-key-ignore-s 30 $PBASE --navigation unix:/run/f250-nav/nav.sock --location-state /var/lib/f250-power/location\" ]]"
+check "5-way switch: short presses to audio-manager (ADR-0051)" "[[ \"\$(pm AUDIO_MANAGER=unix:/run/f250-audio/audio.sock)\" == \"--boot-key-ignore-s 3 --audio-manager unix:/run/f250-audio/audio.sock $PBASE\" ]] && ! pm AUDIO_MANAGER= | grep -q -- --audio-manager"
+check "5-way switch: a whole-number long press passed, anything else left out" "[[ \"\$(pm SWITCH_LONG_PRESS_MS=700)\" == \"--boot-key-ignore-s 3 $PBASE --switch-long-press-ms=700\" ]] && [[ \"\$(pm SWITCH_LONG_PRESS_MS=0.7s)\" == \"--boot-key-ignore-s 3 $PBASE\" ]]"
+check "navigation: GPS position and the kept location (ADR-0028 amendment)" "[[ \"\$(pm DISPLAY_NAVIGATION=unix:/run/f250-nav/nav.sock)\" == \"--boot-key-ignore-s 3 $PBASE --navigation unix:/run/f250-nav/nav.sock --location-state /var/lib/f250-power/location\" ]]"
 check "no navigation: no GPS, nothing kept" "! pm DISPLAY_NAVIGATION= | grep -q -- '--navigation\\|--location-state'"
 DF=agl/rootfs/etc/default/f250
 check "display settings empty by default (no location shipped)" "has_line $DF 'DISPLAY_LATITUDE=' && has_line $DF 'DISPLAY_LONGITUDE=' && has_line $DF 'DISPLAY_TRUST_CLOCK=' && has_line $DF 'DISPLAY_MIN_BRIGHTNESS_PCT='"
@@ -716,7 +716,7 @@ check "power-manager: reads input devices only" "grep -qx 'DevicePolicy=closed' 
 check "power-manager: /proc/uptime visible (no ProcSubset=pid)" "! grep -q '^ProcSubset=' $PM"
 check "power-manager: input group mapped (no PrivateUsers)" "! grep -q '^PrivateUsers=' $PM && ! grep -q '^PrivateDevices=' $PM"
 check "power-manager: no network" "grep -qx 'PrivateNetwork=yes' $PM && grep -qx 'RestrictAddressFamilies=AF_UNIX' $PM"
-check "power-manager: boot window default and setting agree" "grep -qx 'Environment=BOOT_KEY_IGNORE_S=30' $PM && grep -qx 'BOOT_KEY_IGNORE_S=30' agl/rootfs/etc/default/f250 && grep -q 'default_value_t = 30' services/power-manager/src/main.rs"
+check "power-manager: boot window default and setting agree" "grep -qx 'Environment=BOOT_KEY_IGNORE_S=3' $PM && grep -qx 'BOOT_KEY_IGNORE_S=3' agl/rootfs/etc/default/f250 && grep -q 'default_value_t = 3)' services/power-manager/src/main.rs"
 check "power-manager: starts via its wrapper" "grep -qx 'ExecStart=/opt/f250/libexec/power-start' $PM && grep -qx 'EnvironmentFile=-/etc/default/f250' $PM"
 check "power-manager: only the backlight in /sys (no ProtectKernelTunables, udev grants brightness)" "! grep -q '^ProtectKernelTunables=' $PM && grep -q 'chgrp f250 /sys%p/brightness' agl/rootfs/etc/udev/rules.d/60-f250-backlight.rules && grep -q 'chmod g+w /sys%p/brightness' agl/rootfs/etc/udev/rules.d/60-f250-backlight.rules && grep -q 'SUBSYSTEM==\"backlight\"' agl/rootfs/etc/udev/rules.d/60-f250-backlight.rules"
 check "power-manager: display socket and settings directories (group f250)" "grep -qx 'RuntimeDirectory=f250-power' $PM && grep -qx 'StateDirectory=f250-power' $PM && grep -qx 'UMask=0007' $PM && grep -qx 'RuntimeDirectoryMode=0750' $PM && grep -q 'F250_POWER_SOCK:-/run/f250-power/power.sock' agl/rootfs/opt/f250/libexec/power-start && grep -q 'F250_POWER_STATE:-/var/lib/f250-power/display' agl/rootfs/opt/f250/libexec/power-start"
@@ -862,13 +862,19 @@ check "config block is marked"         "[[ \"\$(head -1 agl/boot/config-f250.txt
 # KEY_POWER, so every line must name its own; the five keys are
 # power-manager's F13-F17, each on the pin power-manager shows for it, the
 # wiring doc's pins, none of them the DAC8x's (BCM5, BCM18-27).
-GK="$(grep '^dtoverlay=gpio-key' agl/boot/config-f250.txt)"
+GK="$(grep '^dtoverlay=gpio-key' agl/boot/config-f250.txt | grep -v ',label=PSW,')"
 check "5-way switch: five gpio-key lines" "[[ \"\$(grep -c . <<<\"\$GK\")\" == 5 ]]"
 check "5-way switch: every line sets keycode" "! grep -v ',keycode=' <<<\"\$GK\" | grep -q . && ! grep -q 'keycode=116' <<<\"\$GK\""
 check "5-way switch: keys match power-manager" "[[ \"\$(sed -n 's/.*keycode=\\([0-9]*\\).*/\\1/p' <<<\"\$GK\" | sort | tr '\\n' ' ')\" == '183 184 185 186 187 ' ]] && grep -q 'Wire::F13 => 183' services/power-manager/src/switch.rs && grep -q 'Wire::F17 => 187' services/power-manager/src/switch.rs"
 check "5-way switch: each key's pin is the one power-manager shows" "while read -r gpio key; do grep -q \"Wire::F\$((key - 170)) => \\\"BCM\$gpio, \" services/power-manager/src/switch.rs || exit 1; done < <(sed -n 's/.*gpio=\\([0-9]*\\),keycode=\\([0-9]*\\).*/\\1 \\2/p' <<<\"\$GK\")"
 check "5-way switch: pins as wired" "[[ \"\$(sed -n 's/.*gpio=\\([0-9]*\\),.*/\\1/p' <<<\"\$GK\" | sort -n | tr '\\n' ' ')\" == '6 12 13 16 17 ' ]]"
 check "5-way switch: pull-ups on" "! grep -v ',gpio_pull=2' <<<\"\$GK\" | grep -q ."
+# The DCDC-USB's PSW (ADR-0013 amendment 2026-11-25): one power key on BCM4,
+# the wiring doc's pin, with the pull-up; not on J2, not on a DAC8x or
+# switch pin.
+PK="$(grep '^dtoverlay=gpio-key' agl/boot/config-f250.txt | grep ',label=PSW,')"
+check "PSW: one gpio-key line, KEY_POWER on BCM4, pull-up" "[[ \"\$PK\" == 'dtoverlay=gpio-key,gpio=4,keycode=116,label=PSW,gpio_pull=2' ]]"
+check "PSW: wiring doc names BCM4"     "grep -q 'PSW.*BCM4' docs/wiring/power-and-inputs.md"
 check "engine pin matches .fvmrc"      "grep -q \"AGL_FLUTTER_VERSION=\$(sed -n 's/.*\"flutter\": *\"\\([^\"]*\\)\".*/\\1/p' .fvmrc)\" agl/configurations/vimba.env"
 
 # Build host (Phase 5.4): the build scripts only run on Linux, and the

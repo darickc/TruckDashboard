@@ -1,10 +1,11 @@
 # ADR 0013 — Power from a mini-box DCDC-USB; the CarPiHAT is dropped
 
-- **Status:** Proposed (decided by the owner; the PSW-to-J2 link and the
+- **Status:** Proposed (decided by the owner; the PSW-to-GPIO link and the
   timers are pending bench measurement)
 - **Date:** 2026-11-04. Amended 2026-11-09 (owner): pulse-only. The DCDC-USB's
   USB port isn't connected, and its timers and output voltage are set by
-  jumpers (decisions 2, 3 and 5). Amended 2026-11-16 (owner): no external TVS
+  jumpers (decisions 2, 3 and 5). Amended 2026-11-16 (owner): no external TVS.
+  Amended 2026-11-25 (owner): PSW goes to a GPIO, not J2 (decision 1)
 - **Amends:** [power-states.md](../power-states.md),
   [camera-policy.md](../camera-policy.md),
   [audio-routing.md](../audio-routing.md), and Phases 4.3, 5.2, 6.2, 6.6,
@@ -42,8 +43,8 @@ button ([matrix](../../hardware/compatibility-matrix.md#raspberry-pi-5-power-but
    - VIN: a fused constant 12 V feed.
    - IGN: the radio harness's accessory (ACC) feed.
    - VOUT: set to about 5 V and fed into the Pi 5.
-   - PSW: wired to the Pi 5's J2 pads, once H21 confirms PSW is a dry or
-     open-collector contact.
+   - PSW: ~~wired to the Pi 5's J2 pads~~ wired to **BCM4** through 1 kΩ,
+     read as a power key (amendment 2026-11-25, below).
 2. **The DCDC-USB is the single authority on power timing.**
    - The Pi never halts on its own because the ignition went off. It shuts
      down when the PSW pulse arrives.
@@ -131,8 +132,8 @@ button ([matrix](../../hardware/compatibility-matrix.md#raspberry-pi-5-power-but
 
 ## Revisit if
 
-- PSW turns out to be a driven voltage that can't be adapted cleanly. Then a
-  small relay or optocoupler goes between PSW and J2.
+- PSW turns out to drive a voltage above 3.3 V (wiring check 2b). Then an
+  optocoupler goes between PSW and BCM4.
 - The ignition-return-during-HARDOFF case (H23) leaves the head unit dead
   often enough to matter.
 - The DCDC-USB can't hold 5 V at the Pi's load. Then it runs at 12 V into a
@@ -162,3 +163,45 @@ added between the fuse (F1) and VIN.
 - **Reverse polarity** stays a wiring check before power is applied
   (the meter check of the feed's polarity at the connector), since the
   DCDC-USB's protection against it isn't documented.
+
+## Amendment: PSW on a GPIO, not J2 (owner, 2026-11-25)
+
+On the bench, PSW on the Pi 5's J2 pads kept the Pi from booting: it stayed
+on its red LED. Connected after boot, the key-off pulse did shut it down
+(bench-log 2026-11-25). The supply pulses PSW at ignition on as well as after
+OFFDELAY, "to start or stop" a motherboard (QIG p. 3). J2 goes to the Pi's
+power chip, which acts on that ON pulse before Linux runs, so decision 3's
+boot window can't ignore it there.
+
+The supply can't be set to skip the ON pulse. AUTOMOTIVE mode always sends
+it. SCRIPT mode runs timed steps with no ignition input (USB manual p. 7),
+and mini-box's Linux tool exposes nothing more.
+
+**Decision (owner): PSW goes to BCM4 (header pin 7) through 1 kΩ,** read by
+a `gpio-key` overlay as `KEY_POWER` with the pull-up on
+(`agl/boot/config-f250.txt`). Wiring:
+[power-and-inputs.md](../../wiring/power-and-inputs.md#psw-on-a-gpio).
+
+- **No optocoupler,** because PSW showed no voltage of its own on either pin
+  with the supply powered and IGN on (owner's meter). A motherboard's power-switch
+  header expects exactly that: a switch to ground. The grounds are shared
+  through the USB-C lead, so an optocoupler would only add protection
+  against PSW driving a voltage. The 1 kΩ resistor limits that case.
+  Wiring check 2b confirms the pulse on a pulled-up line before it is
+  connected; if PSW ever rises above 3.3 V, the optocoupler goes in.
+- **power-manager is unchanged.** It already reads every input device with
+  `KEY_POWER`. The ON pulse comes before Linux, so nothing sees it. The boot
+  window stays as it is.
+- **Gains:**
+  - The Pi boots on power alone, as it did without PSW.
+  - A halted Pi shouldn't be woken by a stray off-pulse: the bootloader's
+    `WAKE_ON_GPIO` wakes on GPIO3, not BCM4 (to check on the bench). That edge case in
+    [power-states.md](../power-states.md#edge-cases-of-a-toggle-signal) goes
+    away.
+  - The onboard button still works. J2 stays unconnected.
+- **Cost:**
+  - PSW can no longer start a halted Pi. That matters only if the ignition
+    returns during HARDOFF and the supply then sends an ON pulse. Whether it
+    does is unknown (H23). Otherwise the head unit stays dark until the next
+    key cycle, as before.
+  - BCM4 is one more header pin to reach with the 8xOUT fitted (H27).

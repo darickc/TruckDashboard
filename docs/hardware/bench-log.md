@@ -3899,3 +3899,141 @@ style on the Pi, and the 1x sheet on a 2x screen.
 
 Verdict: Mapbox's vector map works on the bench Pi, with whole and upright
 shields and names.
+
+## 2026-11-25 — DCDC-USB's PSW on J2 blocks boot; PSW moves to BCM4 (ADR-0013, H21) [BENCH]
+
+Hardware: the truck Pi 5 board (MAC …ee:7f) with the AGL card, at
+192.168.1.190. A mini-box DCDC-USB in AUTOMOTIVE mode with the 5 V jumper
+(the timer preset wasn't recorded). VOUT reaches the Pi's USB-C through a
+USB-C-to-bare-wire lead, measured at 5.1 V with no load. The owner did
+the wiring and the meter work; the journal was read over SSH.
+
+- **PSW on J2 at power-on:** the Pi stayed on its red LED and didn't boot.
+  With PSW left off, it booted.
+- **PSW connected after boot:** the key-off pulse shut the Pi down (owner,
+  after rewiring).
+- **The meter's continuity mode** warbled across PSW with the supply
+  powered, instead of a steady tone.
+- **Voltage:** none on either PSW pin against the DCDC-USB's GND, with
+  the supply on and IGN on, PSW disconnected from the Pi (owner). Wiring
+  check 2.
+- **The Pi's own button:** two presses by the owner, each a clean power-off
+  (`journalctl -u f250-power-manager`):
+
+      boot -2   power key on /dev/input/event9 at 34.3 s after boot (about 19:58:58 UTC)
+                power off: power key after the boot window
+      boot -1   power key on /dev/input/event9 at 114.7 s after boot (20:09:41 UTC)
+                power off: power key after the boot window
+
+  event9 is `pwr_button`. Wiring check 3.
+- **Journal:** the system journal for three earlier boots (19:51–19:56 UTC)
+  is missing; only per-user entries remain, and the journal folder holds one
+  damaged (`~`) file. Power was most likely cut while it was being written.
+
+The manuals say the supply pulses PSW at ignition on as well as after
+OFFDELAY (QIG p. 3). J2 goes to the Pi's power chip, which acts before Linux
+runs, so the boot window can't ignore that first pulse. The supply can't be
+set to skip it: SCRIPT mode is timed only (USB manual p. 7).
+
+Verdict: PSW doesn't work on J2. The owner chose BCM4 through 1 kΩ, with no
+optocoupler, since PSW drives no voltage
+([ADR-0013 amendment](../architecture/adr/0013-dcdc-usb-power-supply.md#amendment-psw-on-a-gpio-not-j2-owner-2026-11-25),
+[wiring](../wiring/power-and-inputs.md#psw-on-a-gpio)). Not yet done:
+- the pulse on a pulled-up line (wiring check 2b);
+- the `PSW` gpio-key line on the Pi;
+- a full key cycle on BCM4.
+
+Later the same day, the PSW line was added to the Pi's `/boot/config.txt`
+(backup `config.txt.pre-psw-20261125`), and the Pi was rebooted. Nothing was
+wired to BCM4 yet.
+- `/sys/kernel/debug/gpio`: `gpio-4 (GPIO4 |PSW) in hi ACTIVE LOW`, so the
+  pull-up holds it high.
+- `/proc/bus/input/devices`: the kernel names the device `button@4`
+  (event4), not after the label.
+- power-manager: "reading the power key on /dev/input/event4", alongside
+  `pwr_button` (now event10) and the HDMI CEC inputs.
+
+## 2026-11-25 — PSW on BCM4 shuts the Pi down; the GNSS receiver on the Pi (ADR-0013, ADR-0049) [BENCH]
+
+Hardware as in the entry above. The owner wired PSW through 1 kΩ to BCM4
+(pin 7), with its ground to pin 9, and reported "it works". The journal was
+read over SSH. Times are UTC.
+
+**PSW on BCM4.** Three boots in a row came up with PSW connected (boots -2,
+-1 and 0 at the time of reading). In two of them, power-manager saw the PSW
+device (event4, `button@4`) and powered off cleanly:
+
+    boot -2   22:08:44 boot window over
+              22:09:11 power key on /dev/input/event4 at 57.2 s after boot
+              22:09:11 power off: power key after the boot window
+    boot -1   22:11:10 boot window over
+              22:11:37 power key on /dev/input/event4 at 57.2 s after boot
+              22:11:37 power off: power key after the boot window
+
+- Both pulses came **57.2 s after the kernel started**, to the tenth of a
+  second. The owner disconnected ACC early in each boot, and the supply
+  didn't register it right away. So the off-delay seems to count from a
+  fixed point near power-on, not from the moment ACC was pulled. Whether the
+  supply ignores IGN for a while after power-on isn't documented. The timer
+  preset wasn't recorded.
+- Each test ended with a full power-off by the owner. That explains the next
+  boot 42 s after boot -1 powered off, sooner than HARDOFF would have cut it.
+  HARDOFF itself wasn't timed.
+- Check 2b (the pulse on a pulled-up line) wasn't reported before wiring.
+
+Verdict: the PSW pulse on BCM4 shuts the Pi down, and the ON pulse no longer
+stops it booting. Still to time with ACC pulled well after boot:
+- OFFDELAY from the moment ACC goes off;
+- HARDOFF after the pulse;
+- what happens when ACC returns during HARDOFF (H23).
+
+**GNSS receiver.**
+- **USB:** `1546:01a7 U-Blox AG [u-blox 7]`, at
+  `/dev/serial/by-id/usb-u-blox_AG_-_www.u-blox.com_u-blox_7_-_GPS_GNSS_Receiver-if00`
+  (`/dev/ttyACM0`).
+- **gpsd 3.27.5:** driver `u-blox`, and the device was activated by itself
+  (`USBAUTO`).
+- **Fix within a minute of boot:** a 3D fix, 11 satellites used, HDOP 0.96,
+  eph 18 m, and gpsd's time agreed with the network-synced clock. Where the
+  antenna sat wasn't recorded.
+- **navigation:** `/etc/default/f250` had `NAV_SIMULATE=1` from before a
+  receiver was fitted. It is now set to 0 (backup `f250.pre-gps-20261125`),
+  and navigation restarted: "position from gpsd at 127.0.0.1:2947", then
+  "Fix3d, current (gpsd 3.27.5: /dev/ttyACM0)".
+- **power-manager's day/night:** "following navigation's positions".
+- **gps-clock:** "network time keeps the clock: nothing to do". The Pi was on
+  the network, so a clock step from GPS wasn't exercised. The boot clock
+  still starts at 2026-10-27 before network time.
+
+Not checked: the dashboard's Nav screen with the real position (no
+screenshot taken); gps-clock without a network; whether this is the planned
+G-Mouse or a clone (H11; gpsd's `u-blox` driver suggests the receiver
+answers u-blox's own protocol, which doesn't settle it).
+
+**Timer preset 5 s / 60 s.** Later the same day, the owner set the jumpers to
+the 5 s / 60 s preset. With ACC pulled after boot, the owner timed the pulse at
+about 5 s after ACC off, and the 5 V cut about 60 s after the pulse.
+
+    boot -1   22:24:47 power key on /dev/input/event4 at 745.1 s after boot
+              22:24:47 power off: power key after the boot window
+              22:24:50 journal stopped
+
+From the pulse to a halted Pi took about 3 s, well inside the 60 s
+HARDOFF. Still open:
+- the boot window (`BOOT_KEY_IGNORE_S=30`) is longer than OFFDELAY, so a
+  key-off within about 25 s of key-on is ignored, and the Pi is cut 60 s
+  later without a clean shutdown;
+- whether ACC drops for more than 5 s while cranking (H22).
+
+**Boot window 30 s → 3 s.** Lowered so it is shorter than the 5 s OFFDELAY
+(owner). On the Pi: `/etc/default/f250` (backup
+`f250.pre-window-20261125`), then a restart of power-manager:
+"presses before 3s are ignored", followed by "boot window over" straight
+away. The repo default is also 3 now.
+
+After the restart, power-manager also read event14, the knob display
+("TruckDashboard F-250 knob", USB). Its key bitmap has `KEY_POWER` because
+the Arduino `USBHIDConsumerControl` descriptor declares the whole
+consumer-usage range. The knob's firmware sends only volume up/down and
+play/pause (`firmware/knob-display/src/main.cpp`), so it can't send power.
+The phone's AVRCP device has no `KEY_POWER` and isn't read.

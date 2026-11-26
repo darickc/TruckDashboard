@@ -47,6 +47,15 @@ dtoverlay=gpio-key,gpio=16,keycode=185,label=SW_BCM16,gpio_pull=2
 dtoverlay=gpio-key,gpio=6,keycode=186,label=SW_BCM6,gpio_pull=2
 dtoverlay=gpio-key,gpio=17,keycode=187,label=SW_BCM17,gpio_pull=2
 
+# The DCDC-USB's PSW (ADR-0013 amendment 2026-11-25): its shutdown pulse, on
+# BCM4 (header pin 7) through 1 kOhm, instead of the Pi 5's J2 pads. On J2
+# the supply's ON pulse at power-on kept the Pi from booting [BENCH]. On a
+# GPIO nothing reads it until Linux is up, and power-manager reads this
+# KEY_POWER (116) like the onboard button. Pull-up on; PSW pulls the line
+# to ground. Clear of the DAC8x (BCM5, BCM18-27) and the 5-way switch.
+# Wiring: docs/wiring/power-and-inputs.md#connections.
+dtoverlay=gpio-key,gpio=4,keycode=116,label=PSW,gpio_pull=2
+
 # NVMe HAT on the Pi 5's external PCIe connector, fitted 2026-11-11. On the
 # bench Pi the drive was found with this line still commented out, and the
 # device tree showed no HAT ID EEPROM (/proc/device-tree/hat absent), so the

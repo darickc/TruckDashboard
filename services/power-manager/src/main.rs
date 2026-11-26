@@ -6,7 +6,7 @@
 //! the dashboard. It decides day or night and sets the backlight (ADR-0028).
 //! Both are served as `f250.power.v1`.
 //!
-//!   power-manager --boot-key-ignore-s 30 --camera-manager unix:/run/f250-camera/camera.sock \
+//!   power-manager --boot-key-ignore-s 3 --camera-manager unix:/run/f250-camera/camera.sock \
 //!       --audio-manager unix:/run/f250-audio/audio.sock --switch-state /var/lib/f250-power/switch \
 //!       --display-listen unix:/run/f250-power/power.sock --latitude=39.74 --longitude=-104.99 \
 //!       --navigation unix:/run/f250-nav/nav.sock --location-state /var/lib/f250-power/location
@@ -46,10 +46,10 @@ use tokio::time::Instant;
 )]
 struct Args {
     /// Seconds after the kernel started in which a power-key press is
-    /// ignored (the supply's ON pulse). An example value: tune it once H21
-    /// measures the ON pulse, and keep it shorter than the DCDC-USB's
-    /// OFFDELAY.
-    #[arg(long, default_value_t = 30)]
+    /// ignored (a late ON pulse from the supply). An example value. Keep it
+    /// shorter than the DCDC-USB's OFFDELAY (5 s with the 5 s / 60 s preset).
+    /// With PSW on BCM4 the ON pulse comes before Linux.
+    #[arg(long, default_value_t = 3)]
     boot_key_ignore_s: u64,
     /// Read only these event devices for the power key. Default: every
     /// /dev/input/event* whose key bitmap has KEY_POWER, rescanned every few

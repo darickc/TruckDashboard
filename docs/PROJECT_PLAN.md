@@ -578,7 +578,7 @@ that decision chose.
    Tests: reverse priority, stale reverse, the latched choice, switch debounce, missing source, and return to the previous screen.
 7. **6.7** **power-manager**, the single owner of the GPIO and the power key, pulse-only ([power-states.md](architecture/power-states.md); ADR-0013 amended 2026-11-09):
    - states: `OFF, STARTING, RUNNING, SHUTTING_DOWN, FAULT`
-   - the power key (the DCDC-USB's PSW pulse on J2): ignored during the boot window, otherwise it shuts down
+   - the power key (the DCDC-USB's PSW pulse on BCM4, ADR-0013 amendment 2026-11-25): ignored during the boot window, otherwise it shuts down
    - ~~ignition and battery voltage over USB, reboot instead of halt, low-voltage shutdown~~: dropped, the DCDC-USB's USB isn't connected
    - the 5-way switch (five GPIO contacts, debounced), passed to camera-manager (ADR-0024)
    - day/night from sun position and a manual override (no illumination wire)
@@ -592,7 +592,7 @@ that decision chose.
 
 1. **7.1** Wiring diagrams in `docs/wiring/`:
    - fused constant feed and the ACC feed to the DCDC-USB ([power-and-inputs.md](wiring/power-and-inputs.md))
-   - PSW to J2, and VOUT to the Pi's USB-C input
+   - PSW to BCM4 through 1 kΩ, and VOUT to the Pi's USB-C input
    - ~~external TVS~~: not fitted; the DCDC-USB's own input protection is relied on (owner, 2026-11-16, ADR-0013 amendment)
    - ground scheme
    - DLC tap or Y-cable

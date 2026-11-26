@@ -2,8 +2,9 @@
 
 Status: the power-key part is implemented in `services/power-manager`
 (Phase 6.7): the state machine below, unit-tested transition by transition,
-and **[BENCH]** on the Pi 5 with its own button (bench-log 2026-11-09). The
-DCDC-USB's PSW on J2 isn't wired yet. The
+and **[BENCH]** on the Pi 5 with its own button (bench-log 2026-11-09, again 2026-11-25). The
+DCDC-USB's PSW goes to BCM4, not J2 (ADR-0013 amendment 2026-11-25); its
+pulse on BCM4 hasn't been seen yet. The
 5-way switch is read and debounced, **[SIM]** only
 ([ADR-0025](adr/0025-camera-switch-through-gpio-key.md)). Day/night and the
 backlight are built and **[SIM]** only
@@ -24,7 +25,7 @@ The wiring is in [power-and-inputs.md](../wiring/power-and-inputs.md).
 |---|---|---|
 | Ignition | Radio-harness ACC → DCDC-USB **IGN** | The Pi doesn't see it. Only the supply's PSW pulse tells it the ignition went off |
 | Power to the Pi | DCDC-USB **VOUT** at about 5 V → Pi 5 | Output is switched by the DCDC-USB's timers |
-| Shutdown request | DCDC-USB **PSW** → Pi 5 **J2** pads | A momentary closure, the same as pressing the Pi's power button. Electrical form to be confirmed (H21) |
+| Shutdown request | DCDC-USB **PSW** → 1 kΩ → Pi **BCM4**, a `gpio-key` power key | A momentary pull to ground, read the same as the Pi's power button. Not J2: the supply's ON pulse kept the Pi from booting there ([wiring](../wiring/power-and-inputs.md#psw-on-a-gpio)). Pulse still to be seen on BCM4 (H21) |
 | Battery voltage | Not measured | The supply cuts power below 11.2 V during HARDOFF. No running measurement (H16) |
 | 5-way switch | 5-way switch → Pi GPIO | Read by power-manager (the GPIO owner): a long press goes to camera-manager, a short one to audio-manager ([camera policy](camera-policy.md), [ADR-0024](adr/0024-camera-selection-switch-and-can-reverse.md), [ADR-0051](adr/0051-five-way-switch-media-and-cameras.md)). Reverse itself comes from the gateway (HS-CAN), not from a wire |
 | Amplifier remote | Radio-harness ACC → both amps' REM, no timer. **Not on the Pi** ([ADR-0014](adr/0014-multichannel-dac8x.md)) | Key-on turns the amps on while the Pi boots; key-off cuts them at once, before the Pi shuts down ([wiring](../wiring/audio.md#remote-turn-on-acc-straight-to-rem)) |
@@ -51,7 +52,8 @@ The documented behaviour (Quick Installation Guide, p. 4):
 
 1. **Ignition on.** The output comes on and the Pi 5 boots because it has
    power. The supply also sends an ON pulse, which a motherboard needs and the
-   Pi does not. Its timing is undocumented (H21).
+   Pi does not. Its timing is undocumented (H21). On J2 it kept the Pi from
+   booting. On BCM4 it arrives before Linux, so nothing reads it.
 2. **Ignition off.** After **OFFDELAY**, the supply pulses PSW. That is the
    Pi's shutdown request.
 3. **After the pulse.** The output stays on for **HARDOFF**, then is cut. If
@@ -67,8 +69,8 @@ drawing power. Example to tune:
 
 | Timer | Example | Constraint |
 |---|---|---|
-| OFFDELAY | 1 min (preset 1 min / 1 min) | Longer than any ACC dropout while cranking (H22), and longer than `boot_key_ignore_s` so a quick key cycle's off-pulse isn't ignored. Longer means the screen survives a quick stop |
-| HARDOFF | 1 min | Longer than the worst measured shutdown time. The manual suggests 1 minute for battery-sensitive installs |
+| OFFDELAY | **5 s** (preset 5 s / 60 s, set by the owner 2026-11-25; measured about 5 s on the bench) | Longer than any ACC dropout while cranking (H22): **5 s is unchecked against the truck's cranking**. Longer than `boot_key_ignore_s`, so a quick key cycle's off-pulse isn't ignored: **the 30 s default isn't** (see below). Longer means the screen survives a quick stop |
+| HARDOFF | **60 s** (same preset; measured about 60 s) | Longer than the worst measured shutdown time: about 3 s from the pulse to the journal stopping (bench-log 2026-11-25). The manual suggests 1 minute for battery-sensitive installs |
 
 ## State machine
 
@@ -100,7 +102,7 @@ Configuration defaults (every one is an example to tune):
 
 | Setting | Default |
 |---|---|
-| `boot_key_ignore_s` | 30, until H21 measures when the ON pulse arrives. Must be shorter than OFFDELAY |
+| `boot_key_ignore_s` | 3 (was 30 until 2026-11-25). Must be shorter than OFFDELAY, now 5 s. With PSW on BCM4 the ON pulse comes before Linux, and power-manager starts about 8 s after boot, so the window is over when it starts. Left: a key-off within about 3 s of power-on sends its pulse before power-manager reads BCM4, and HARDOFF cuts the Pi without a clean shutdown |
 
 logind must not act on the power key itself: set `HandlePowerKey=ignore` in
 `logind.conf`. power-manager reads the key from the input device and decides.
@@ -112,10 +114,11 @@ follow from that:
 
 | Case | What happens | Handling |
 |---|---|---|
-| The ON pulse arrives after boot has started | Without handling, it would read as a shutdown request | Ignored during `boot_key_ignore_s`. A pulse after the window always shuts down |
-| The Pi is already halted when the off-pulse arrives | The pulse **wakes** the Pi, then HARDOFF cuts it mid-boot | Avoid halting with the ignition on: the UI offers Restart, not Shut down. A mid-boot cut must be survivable (read-only root, Phase 5) |
+| The ON pulse arrives at power-on | On J2 it kept the Pi from booting (bench-log 2026-11-25) | PSW is on BCM4, which nothing reads until Linux is up. A pulse after the window always shuts down |
+| The ON pulse arrives after boot has started | Without handling, it would read as a shutdown request | Ignored during `boot_key_ignore_s` |
+| The Pi is already halted when the off-pulse arrives | On J2 the pulse would **wake** the Pi, then HARDOFF would cut it mid-boot. On BCM4 a halted Pi shouldn't see it: Linux isn't running, and the bootloader's `WAKE_ON_GPIO` wakes on GPIO3, not BCM4 (to check on the bench) | Nothing to do. The UI still offers Restart, not Shut down: a halted Pi stays dark until HARDOFF cuts it |
 | The ignition returns during OFFDELAY | Unknown whether the supply cancels its pulse (H23) | If it does, nothing happens. If it doesn't, the Pi shuts down with the key on |
-| The ignition returns during HARDOFF | The Pi finishes halting while VOUT stays on, so the head unit stays dark until the next key cycle | Not handled: the Pi can't see the ignition. Whether the supply then sends an ON pulse, which would boot the Pi, is unknown (H23) |
+| The ignition returns during HARDOFF | The Pi finishes halting while VOUT stays on, so the head unit stays dark until the next key cycle | Not handled: the Pi can't see the ignition. An ON pulse from the supply then can't boot it either, since PSW is on BCM4, not J2 (H23) |
 | The Pi hangs | The pulse does nothing | HARDOFF cuts power anyway: the backstop |
 | Someone presses the Pi's onboard button | Same as a PSW pulse | Same rules |
 

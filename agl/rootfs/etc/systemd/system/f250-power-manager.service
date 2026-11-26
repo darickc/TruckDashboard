@@ -1,7 +1,7 @@
 # Power manager on AGL (Phase 6.7, pulse-only: ADR-0013, power-states.md).
-# Reads the power key (the DCDC-USB's PSW pulse on J2, or the Pi 5's own
-# button): a press inside the boot window is the supply's ON pulse and is
-# ignored; any later press powers the Pi off. logind ignores the key
+# Reads the power key (the DCDC-USB's PSW pulse on BCM4 through the PSW
+# gpio-key overlay, or the Pi 5's own button): a press inside the boot window
+# is ignored; any later press powers the Pi off. logind ignores the key
 # (logind.conf.d/50-f250-power-key.conf). It also reads the 5-way switch:
 # the gpio-key overlays in config.txt make its wires keys F13-F17 on input
 # devices (ADR-0025). A short press goes to audio-manager's PressMediaKey on
@@ -31,10 +31,11 @@
 #
 # BOOT_KEY_IGNORE_S (seconds after the kernel started) is an example value,
 # overridden in /etc/default/f250. Keep it shorter than the DCDC-USB's
-# OFFDELAY, or a quick key cycle's off-pulse is ignored.
+# OFFDELAY (5 s with the 5 s / 60 s preset), or a quick key cycle's
+# off-pulse is ignored.
 #
 # Status: [BENCH] on image 288d091 with the Pi's own button (bench-log
-# 2026-11-09). The DCDC-USB's PSW on J2 isn't wired yet.
+# 2026-11-09, again 2026-11-25). PSW on BCM4: not seen yet.
 [Unit]
 Description=F-250 power manager (power key, pulse-only; 5-way switch; day/night and backlight)
 
@@ -47,7 +48,7 @@ Group=f250
 # /dev/input/event* are group input (udev 50-udev-default.rules; the group
 # comes from base-passwd).
 SupplementaryGroups=input
-Environment=BOOT_KEY_IGNORE_S=30
+Environment=BOOT_KEY_IGNORE_S=3
 Environment=CAMERA_MANAGER=unix:/run/f250-camera/camera.sock
 Environment=AUDIO_MANAGER=unix:/run/f250-audio/audio.sock
 Environment=DISPLAY_NAVIGATION=unix:/run/f250-nav/nav.sock

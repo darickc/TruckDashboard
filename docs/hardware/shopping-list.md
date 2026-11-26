@@ -30,9 +30,9 @@ At most:
 
 | Item | Why | Notes / alternatives |
 |---|---|---|
-| mini-box DCDC-USB | Ignition-aware 6–34 V supply; VOUT about 5 V to the Pi; PSW pulse to J2 | **Chosen 2026-11-04, not bought yet.** Bench it before the truck: [H21, H23, H25](open-questions.md). [Matrix](compatibility-matrix.md#mini-box-dcdc-usb) |
+| mini-box DCDC-USB | Ignition-aware 6–34 V supply; VOUT about 5 V to the Pi; PSW pulse to a Pi GPIO (BCM4) | **Chosen 2026-11-04; on the bench 2026-11-25.** Bench it before the truck: [H21, H23, H25](open-questions.md). [Matrix](compatibility-matrix.md#mini-box-dcdc-usb) |
 | USB-C power lead (bare wires to a USB-C plug), heavy enough for 5 A | DCDC-USB VOUT into the Pi 5's USB-C input | Short, to keep the voltage drop low. Not into the GPIO header ([matrix](compatibility-matrix.md#raspberry-pi-5-power-button-and-5-v-input)) |
-| 2-pin lead to the Pi 5's J2 pads | PSW → J2 | Needs a header or wires soldered to J2 |
+| 2-wire lead, PSW → GPIO header, with a 1 kΩ resistor | PSW signal → 1 kΩ → BCM4 (pin 7); PSW ground → GND (pin 9) | Not J2: the supply's ON pulse kept the Pi from booting there ([wiring](../wiring/power-and-inputs.md#psw-on-a-gpio)) |
 | 5-way switch (navigation switch, microswitch joystick or five buttons) | Picks the camera ([ADR-0024](../architecture/adr/0024-camera-selection-switch-and-can-reverse.md)) | **Digital** contacts closing to ground; not an analog joystick module (the Pi has no ADC). Plus 5 × 10 kΩ pull-ups and 5 × 1 kΩ series resistors (example values, [wiring](../wiring/power-and-inputs.md#5-way-switch)). No opto board: reverse comes from HS-CAN ([H32](open-questions.md)) **Bench candidate (owner, 2026-11-09):** a 5-way navigation button module, EC Buying, Amazon `B0D8T4YQ3Y` ([matrix](compatibility-matrix.md#5-way-navigation-button-module-camera-switch-candidate)) |
 | Display FFC, **22-way to 15-way, display type** | Pi 5 ↔ original display | A camera-type cable leaves the screen dark |
 | USB candleLight/CANable CAN adapter (`gs_usb`) | Direct CAN from the Pi; listen-only capture | **Bought 2026-11-03:** Jhoinrch RH-02 Pro (CANable 2.0, isolated, switchable 120 Ω). [Matrix](compatibility-matrix.md#usb-can-adapter-jhoinrch-rh-02-pro) |

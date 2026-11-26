@@ -44,7 +44,7 @@ The supply's behaviour is in [power-states.md](../architecture/power-states.md).
 | 1.3 | Key off | After OFFDELAY the supply pulses PSW and the Pi halts cleanly: after the next boot, `journalctl -b -1 -u f250-power-manager` ends with "power off: power key after the boot window". Record OFFDELAY and the shutdown time | Power key `[BENCH]` with the Pi's own button; PSW on J2 not wired |
 | 1.4 | HARDOFF is long enough | The worst measured shutdown time from 1.3, with margin, is shorter than HARDOFF | — |
 | 1.5 | A quick key cycle | Key off and back on inside OFFDELAY: note whether the supply cancels its pulse (H23) and what the Pi does | — |
-| 1.6 | The supply's ON pulse | Inside the boot window (`BOOT_KEY_IGNORE_S`, 30 s, an example): "ignored: inside the boot window" in power-manager's log; record when it arrives (H21) | — |
+| 1.6 | The supply's ON pulse | With PSW on BCM4 it comes before Linux: nothing about it in power-manager's log, and no "ignored: inside the boot window" (`BOOT_KEY_IGNORE_S`, 3 s). If one ever shows up, record when (H21) | — |
 | 1.7 | Parked draw | Measured with the unit off after HARDOFF; the target is ≤ 1 mA ([PROJECT_PLAN](../PROJECT_PLAN.md) 7.2) | — |
 | 1.8 | Overnight | The truck starts normally after a night parked with the unit installed | — |
 | 1.9 | A hard cut | Pull VOUT with the Pi running; it boots next time, and recordings and settings are intact (`RECORD_UNCLEAN_PROTECT_MIN` protects the segments before the cut) | — |

@@ -21,7 +21,7 @@ Update a row whenever a source or a test changes it, and keep the citation.
 |---|---|
 | Pi 5 + AGL Vimba 22.0.1 (pinned) | **Supported.** Official prebuilt images (V). Its demo CAN defaults must be overridden before the adapter meets the truck ([ADR-0015](../architecture/adr/0015-agl-can-defaults.md)) |
 | Pi 5 + original 7" DSI display under AGL | **Expected to work with configuration.** The driver and overlay ship, but the display isn't turned on by default (V). Not tested |
-| Pi 5 + mini-box DCDC-USB (automotive mode, PSW → J2) | **Plausible.** It can be set to 5 V, and J2 takes a normally-open momentary closure (V). Whether PSW is such a closure, the pulse timing, and the current at 5 V are not documented (U) |
+| Pi 5 + mini-box DCDC-USB (automotive mode, PSW → BCM4) | **Plausible.** It can be set to 5 V (V). PSW on J2 kept the Pi from booting, so it goes to a GPIO through 1 kΩ (T, bench-log 2026-11-25). The pulse on the GPIO and the current at 5 V are not verified (U) |
 | Pi 5 + HiFiBerry DAC8x | **Supported on Raspberry Pi OS** (overlay in the Raspberry Pi kernel tree; V). The overlay and codec modules are in the AGL 22.0.1 image (V); not tested there; mute at boot undocumented (U) |
 | Pi 5 + CarPiHAT PRO 5 | **Not used** ([ADR-0013](../architecture/adr/0013-dcdc-usb-power-supply.md)). Kept below as a research record |
 
@@ -46,6 +46,7 @@ Update a row whenever a source or a test changes it, and keep the citation.
 | 22.0.1 Pi 5 image contents (2026-11-06) | Same kernel 6.18.33, Flutter 3.38.3, flutter-auto 2.0, agl-compositor 0.0.24 as 22.0.0. glibc 2.43, systemd 259, OpenSSH 10.3, rsync, bash 5.3, sqlite 3.51.3, gpsd 3.27.5, avahi, alsa-utils, pipewire-tools. No `sudo`, no `i2c-tools`, no `dfu-util` | V | [manifest](https://download.automotivelinux.org/AGL/release/vimba/22.0.1/raspberrypi5/deploy/images/raspberrypi5/agl-ivi-demo-flutter-raspberrypi5.manifest) |
 | gpsd packages in the 22.0.1 demo image (2026-11-11) | `gpsd`, `gpsd-conf`, `gpsd-gpsctl`, `gpsd-udev` 3.27.5 and `gpsd-machine-conf`. The meta-f250 images take the first, second and fourth (ADR-0030). Whether `gpsd.socket` listens on 127.0.0.1:2947 there is not documented (U) | V (names) | [manifest](https://download.automotivelinux.org/AGL/release/vimba/22.0.1/raspberrypi5/deploy/images/raspberrypi5/agl-ivi-demo-flutter-raspberrypi5.manifest) |
 | Planned GNSS receiver (owner, 2026-11-18): VFAN USB "G-Mouse", Amazon ASIN B073P3Y48Q | Resellers' copies of the listing: u-blox UBX-G7020-KT (u-blox 7), 56 channels, NMEA 0183 v2.3 over USB, 2 m cable, magnetic base, IPX4. Not stated: update rate, backup battery, temperature range, USB IDs. u-blox 7 tracks GPS or GLONASS, not both at once (u-blox 7 product summary; unchecked here). No PPS over USB (not needed: ADR-0049). Cheap G-Mouse units are often clones: check the chip with `gpsctl`/`gpspipe` once it arrives (H11) | F | [desertcart](https://www.desertcart.uy/products/44670925-usb-gps-receiver-antenna-gmouse-for-laptop-pc-car-marine), [Newegg](https://www.newegg.com/p/3C6-05G2-02SD8), [Newegg Business](https://www.neweggbusiness.com/vfan-model/p/9B-0FA-06Y7-00265); Amazon's page didn't load |
+| GNSS receiver on the Pi (2026-11-25) | USB `1546:01a7` "u-blox 7 - GPS/GNSS Receiver" on `/dev/ttyACM0`; gpsd 3.27.5 picks it up by itself with its `u-blox` driver. A 3D fix within a minute of boot, 11 satellites used, HDOP 0.96. Navigation uses it with `NAV_SIMULATE=0`. Whether it is the planned G-Mouse or a clone: open (H11) | T | bench-log 2026-11-25 |
 | Valhalla 3.9.1 (2026-11-11) | Latest release, 2026-10-06. C++20; needs Boost ≥ 1.71, Protobuf, zlib; LZ4, curl, GeoTIFF optional. The HTTP service needs prime_server; without it (`ENABLE_SERVICES=OFF`) `valhalla_service CONFIG ACTION REQUEST` answers one request (ADR-0035). Routing needs only the tile extract and a config | V | [releases](https://github.com/valhalla/valhalla/releases), `CMakeLists.txt` and `src/valhalla_service.cc` at tag 3.9.1 |
 | Valhalla on the Mac and the Pi (2026-11-11) | `ghcr.io/valhalla/valhalla:3.9.1` is multi-arch (amd64, arm64; index digest `sha256:4fd114eb…`). No Homebrew formula. Routing ran in it on an M-series Mac [BENCH]. A Yocto recipe to reuse: none found (the OE layer index refused the query), so meta-f250 has its own | V / U | `docker buildx imagetools inspect`; `brew info valhalla` |
 | Valhalla 3.9.1 in meta-f250 (2026-11-11) | Tag 3.9.1 is commit `bafb6990…`; its 16 submodules are fetched by gitsm. `valhalla_service` is one of `ENABLE_TOOLS`' programs; with `ENABLE_SERVICES=OFF` it has only the one-shot mode. Builds in the Vimba 22.0.1 tree with Boost 1.90, Protobuf 6.33.6 (lite; abseil 20260107.1), zlib 1.3.2, GCC 15.3, CMake 4.3, given the host's `protoc` as `protobuf::protoc` (the target Protobuf has no compiler) and `ENABLE_SINGLE_FILES_WERROR=OFF` (GCC deprecates `std::atomic_load` on `shared_ptr` under C++20; `graphreader.cc` is built with `-Werror`). One 7.7 MB binary | V | `CMakeLists.txt`, `src/CMakeLists.txt`, `proto/CMakeLists.txt`, `src/baldr/CMakeLists.txt` at the tag; `bitbake valhalla`, the images' manifests |
@@ -163,7 +164,9 @@ All read 2026-11-04.
 | Shutdown sensing | None documented. The sequence is purely timer-based | V (by omission) | QIG p. 4 |
 | Standby draw | "Well under 1 mA" in automotive mode | V (claim) / U (not measured) | product page |
 | PSW header | 2 pins. "Soft ON/OFF control for motherboard. Connect this to motherboard ON/OFF pins" | V | QIG p. 2 |
-| PSW electrical form | Not documented: open-collector, relay contact or driven voltage. Polarity unknown | U | — ([H21](open-questions.md)) |
+| PSW electrical form | Not documented. Measured: no voltage on either pin with the unit powered and IGN on; on J2 it acted as a press (owner, 2026-11-25). Consistent with a switch to ground; the pulse on a pulled-up line is still to be seen | U / T (no voltage) | bench-log 2026-11-25 ([H21](open-questions.md)) |
+| PSW on the Pi 5's J2 | The Pi stayed on its red LED and didn't boot with PSW connected at power-on; connected after boot, the key-off pulse shut it down (owner) | T | bench-log 2026-11-25 |
+| Skipping the ON pulse | Not possible as documented: AUTOMOTIVE mode pulses "to start or stop"; SCRIPT steps are timed and take no ignition input | V (by omission) | QIG p. 3; USB manual p. 7; [mini-box/dcdc-usb](https://github.com/mini-box/dcdc-usb) source |
 | PSW pulse length and the ON pulse's timing | Not documented. The SCRIPT-mode example uses a 500 ms PSW pulse | U | USB manual p. 7 (example only) |
 | Ignition returns during HARDOFF | Not documented | U | — ([H23](open-questions.md)) |
 | Vaux | "Unregulated switched input" for peripherals in automotive modes. When it switches is not documented | V / U | QIG p. 2 |
@@ -179,7 +182,7 @@ sections "Power button", "Power supply", "Universal Serial Bus (USB)" and
 | Item | Finding | Status | Source |
 |---|---|---|---|
 | J2 | "Located between the RTC battery connector and the board edge." Takes a **normally-open momentary switch bridging the two pads**. Briefly closing it does the same as the onboard power button | V | Power button |
-| J2 pad polarity, debounce | Not documented | U | — measure ([H21](open-questions.md)) |
+| J2 pad polarity, debounce | Not documented. Not needed since PSW moved to BCM4 (2026-11-25) | U | — |
 | Press while running | Raspberry Pi OS Lite: one press starts a shutdown. With the desktop, a menu appears (press again, or press twice quickly). On AGL, logind's `HandlePowerKey` decides; power-manager sets it to `ignore` and handles the key itself | V (RPi OS) / T (AGL) | Power button; bench-log 2026-11-09 |
 | Input device on AGL 22.0.1 | `pwr_button` (`/dev/input/event4` on the bench), `KEY_POWER`. The HDMI ports' CEC inputs (`vc4-hdmi-0/1`) report `KEY_POWER` too | T | bench-log 2026-11-09 |
 | Press while halted but powered | "Restarts the board" | V | Power button |
@@ -412,7 +415,7 @@ Manual", model RH-02 Pro-1), unless noted.
 
 | If… | Then |
 |---|---|
-| PSW is a driven voltage, not a contact ([H21](open-questions.md)) | Put a small reed relay or optocoupler between PSW and J2 |
+| PSW shows a voltage above 3.3 V on the pulled-up line ([H21](open-questions.md), wiring check 2b) | An optocoupler between PSW and BCM4 ([wiring](../wiring/power-and-inputs.md#psw-on-a-gpio)) |
 | The DCDC-USB can't hold 5 V at the Pi's load ([H25](open-questions.md)) | Run it at 12 V into a dedicated 5 V / 5 A converter, and keep it for the ignition logic and PSW |
 | The turn signals aren't on HS-CAN (settled 2026-11-07: they aren't) | Not used: a 5-way switch picks the side cameras ([ADR-0024](../architecture/adr/0024-camera-selection-switch-and-can-reverse.md)) |
 | A CAN HAT is wanted instead of USB | Waveshare 2-CH CAN HAT: isolated, jumper termination, 16 MHz, INT GPIO23/25 ([wiki](https://www.waveshare.com/wiki/2-CH_CAN_HAT)). Check its pins against the DAC HAT and the camera switch |

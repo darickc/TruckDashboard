@@ -24,7 +24,7 @@ flowchart LR
   ACC -- W3 · F2 → IGN --> DCDC
   DCDC -- W2 --- G1
   DCDC -- W4 · VOUT ≈5 V, USB-C --> PI[Pi 5<br/>+ DAC, NVMe,<br/>display 5 V, USB]
-  DCDC -. W5 · PSW → J2, after H21 .-> PI
+  DCDC -. W5 · PSW → 1 kΩ → BCM4 .-> PI
   ACC -- W21 · F6 --> FAN[Box fan 12 V]
   FAN --- G1
   BATT -- W18 · F4 at battery --> AMP4[TS 400x4]
@@ -70,7 +70,7 @@ the amplifier is on its own bracket (H37).
 | W2 | Chassis ground G1 | DCDC-USB GND (black) | Supply return; the Pi's only ground to the truck | [ground-and-protection](ground-and-protection.md#ground-points) | — |
 | W3 | Radio harness ACC | DCDC-USB IGN (white), through F2 | Key position | [power-and-inputs](power-and-inputs.md#connections) | Which wire (H22) |
 | W4 | DCDC-USB VOUT (yellow) and GND | Pi 5 USB-C | 5 V | [power-and-inputs](power-and-inputs.md#connections) | VOUT measured ≈5 V with the Pi disconnected (check 1) |
-| W5 | DCDC-USB PSW | Pi 5 J2 pads | Power-key pulse | [power-and-inputs](power-and-inputs.md#connections) | H21 (what PSW is electrically) |
+| W5 | DCDC-USB PSW | Pi BCM4 (header pin 7) through 1 kΩ; not J2 | Power-key pulse, switch to ground | [power-and-inputs](power-and-inputs.md#psw-on-a-gpio) | The pulse on a pulled-up line (check 2b), H27 (pin 7 with the 8xOUT fitted) |
 | W6 | Pi GPIO header | 8xOUT DAC | I2S | — (a HAT, no wires) | — |
 | W7 | Pi PCIe connector | NVMe board | PCIe | — (the board's own FFC) | H4 (stacks with the DAC?), H31 |
 | W8 | Pi DSI connector | Display | Video, touch | — | The display-type 22-to-15-way FFC ([shopping list](../hardware/shopping-list.md)) |

@@ -72,7 +72,7 @@ code.
 | Symptom | Meaning | Look at | Usually |
 |---|---|---|---|
 | Doesn't boot at key-on | No VOUT, or the Pi didn't start | The supply's LED and fuse; HDMI0 with a monitor | Wiring ([docs/wiring](../wiring/README.md)); the supply's timers ([power-states.md](../architecture/power-states.md)) |
-| Shuts down with the key on | A power key press (the supply's pulse, or the button) after the boot window | `journalctl -b -1 -u f250-power-manager` | A quick key cycle inside OFFDELAY (H23); the supply's ON pulse arriving after `BOOT_KEY_IGNORE_S` (H21): lengthen the window, still shorter than OFFDELAY |
+| Shuts down with the key on | A power key press (the supply's pulse, or the button) after the boot window | `journalctl -b -1 -u f250-power-manager` | A quick key cycle inside OFFDELAY (H23); the supply's ON pulse arriving after `BOOT_KEY_IGNORE_S` (H21): lengthen the window, still shorter than OFFDELAY (5 s) |
 | Doesn't shut down after key-off | No pulse reached the Pi | `journalctl -b -1 -u f250-power-manager`: no "power off" line | PSW to J2 ([power-states.md](../architecture/power-states.md)); HARDOFF cuts the power anyway |
 | Reboots while cranking | ACC dipped below what the supply rides through | `journalctl --list-boots` | Measure the dip (H22); the OFFDELAY preset |
 | Dark until the next key cycle | The key came back during HARDOFF, after the halt | — | Expected: the Pi can't see the ignition ([power-states.md](../architecture/power-states.md#edge-cases-of-a-toggle-signal)) |
