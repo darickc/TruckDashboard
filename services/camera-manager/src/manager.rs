@@ -690,7 +690,7 @@ impl Manager {
             ));
         }
         self.media.can_record()?;
-        media::recordable(&self.settings.caps)?;
+        media::recordable(self.settings.caps_for(camera))?;
         let Some(d) = &self.drive else {
             return Err("recording is off".into());
         };
@@ -796,7 +796,7 @@ impl Manager {
         let spec = CaptureSpec {
             camera,
             device: device.clone(),
-            caps: self.settings.caps.clone(),
+            caps: self.settings.caps_for(camera).to_string(),
             sink: self.settings.sink.clone(),
             display,
             record: record_spec,

@@ -127,6 +127,7 @@ fn settings(dir: &Path) -> Settings {
     Settings {
         cameras: vec![(Camera::Rear, "frames".into())],
         caps: "image/jpeg ! jpegdec".into(),
+        camera_caps: Vec::new(),
         sink: "fakesink".into(),
         gst_launch: dir.join("gst-launch").display().to_string(),
         frame_timeout: Duration::from_millis(250),

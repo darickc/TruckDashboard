@@ -30,6 +30,12 @@ pub const EV_REL: u16 = 0x02;
 pub const KEY_MUTE: u16 = 113;
 pub const KEY_VOLUMEDOWN: u16 = 114;
 pub const KEY_VOLUMEUP: u16 = 115;
+/// `BTN_TOUCH`: a touchscreen reports 1 while any finger is down, 0 when the
+/// last one lifts.
+pub const BTN_TOUCH: u16 = 0x14a;
+/// `INPUT_PROP_DIRECT` (`input-event-codes.h`): touches land where they
+/// are on the screen; a touchscreen has it, a touchpad doesn't.
+pub const INPUT_PROP_DIRECT: u16 = 0x01;
 /// `KEY_PLAYPAUSE` (HID Consumer Control Play/Pause maps to it).
 pub const KEY_PLAYPAUSE: u16 = 164;
 /// `REL_DIAL`: a dial's turns. Not `REL_X` or `REL_WHEEL`, which mice send.
@@ -136,17 +142,33 @@ pub fn device_rels(sysfs: &Path, device: &Path, codes: &[u16]) -> Vec<u16> {
     device_caps(sysfs, device, "rel", codes)
 }
 
+/// Which of the input properties `codes` the event device has, from its
+/// sysfs `properties` bitmap (printed like the key bitmap). Empty if it
+/// can't be read.
+pub fn device_props(sysfs: &Path, device: &Path, codes: &[u16]) -> Vec<u16> {
+    device_bitmap(sysfs, device, "device/properties", codes)
+}
+
+/// The touchscreens: event devices with `BTN_TOUCH` and
+/// `INPUT_PROP_DIRECT` (not a touchpad), as `/dev/input/eventN`, sorted.
+pub fn find_touchscreens(sysfs: &Path) -> Vec<PathBuf> {
+    find_keys(sysfs, &[BTN_TOUCH])
+        .into_iter()
+        .map(|(path, _)| path)
+        .filter(|path| !device_props(sysfs, path, &[INPUT_PROP_DIRECT]).is_empty())
+        .collect()
+}
+
 fn device_caps(sysfs: &Path, device: &Path, kind: &str, codes: &[u16]) -> Vec<u16> {
+    device_bitmap(sysfs, device, &format!("device/capabilities/{kind}"), codes)
+}
+
+fn device_bitmap(sysfs: &Path, device: &Path, file: &str, codes: &[u16]) -> Vec<u16> {
     let Some(name) = device.file_name() else {
         return Vec::new();
     };
-    let Ok(bitmap) = std::fs::read_to_string(
-        sysfs
-            .join("class/input")
-            .join(name)
-            .join("device/capabilities")
-            .join(kind),
-    ) else {
+    let Ok(bitmap) = std::fs::read_to_string(sysfs.join("class/input").join(name).join(file))
+    else {
         return Vec::new();
     };
     codes
@@ -411,5 +433,28 @@ mod tests {
             ]
         );
         assert_eq!(name.as_deref(), Some("rotary@11"));
+    }
+
+    #[test]
+    fn finds_touchscreens_not_touchpads() {
+        let root = std::env::temp_dir().join(format!("f250-evdev-touch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dev = |name: &str, key: &str, props: Option<&str>| {
+            let d = root.join("class/input").join(name).join("device");
+            std::fs::create_dir_all(d.join("capabilities")).expect("mkdir");
+            std::fs::write(d.join("capabilities/key"), key).expect("write");
+            if let Some(p) = props {
+                std::fs::write(d.join("properties"), p).expect("write");
+            }
+        };
+        // BTN_TOUCH is bit 10 of word 5; INPUT_PROP_DIRECT is bit 1,
+        // INPUT_PROP_POINTER bit 0.
+        dev("event1", "400 0 0 0 0 0\n", Some("2\n"));
+        dev("event2", "400 0 0 0 0 0\n", Some("1\n"));
+        dev("event3", "400 0 0 0 0 0\n", None);
+        dev("event4", "e000000000000 0\n", Some("2\n"));
+        let found = find_touchscreens(&root);
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(found, vec![PathBuf::from("/dev/input/event1")]);
     }
 }

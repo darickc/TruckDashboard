@@ -408,3 +408,35 @@ the screen says is unchanged; how it is laid out changes:
 [SIM]: `test/widget/cameras_screen_test.dart` (the buttons' places and
 moves, the bars, offline, under an alert in both themes) and the existing
 recording and camera-mode tests; checked in the browser at 800×480.
+
+## Amendment: H.264 front, MJPEG rear, per-camera caps (2026-11-29)
+
+The owner's cameras arrived: the front sends H.264 itself (H33), the rear
+is an AHD 1080p camera through a USB adapter that sends MJPEG only. Both
+run at 1920×1080 30 fps (owner, 2026-11-29). Bench numbers:
+[bench-log](../../hardware/bench-log.md) 2026-11-29.
+
+1. **Caps per camera.** `--camera-caps NAME=CAPS` (camera-start:
+   `CAMERA_CAPS_FRONT` … `CAMERA_CAPS_REAR`) replaces `--caps` for that
+   camera; `--caps` stays the default for the rest. Decision 3 holds per
+   camera: the front records H.264 as it comes (parsing only), the rear
+   MJPEG as it comes.
+2. **Showing H.264: FFmpeg's decoder on the CPU.** The question left
+   UNVERIFIED in decision 3 is answered: the image gets `avdec_h264`
+   (`gstreamer1.0-libav`) and `h264parse` (`videoparsersbad`). Both FFmpeg
+   recipes carry `LICENSE_FLAGS = "commercial"` (codec patents); the build
+   accepts it for `gstreamer1.0-libav` and `ffmpeg` only, as AGL's
+   `meta-agl-ic-container` does. Cost: ~16 % of one core at 1080p30. The
+   front's single stream rules out a separate MJPEG stream for display.
+3. **What it costs while recording.** The display branch joins the
+   recording's stream, so the front's picture waits for the next keyframe:
+   up to 2 s with this camera (one every 60 frames). The rear (MJPEG, every
+   frame a keyframe) shows in under 50 ms while recording. Reverse uses the
+   rear, so reverse is not slowed.
+4. **Storage.** The rear's MJPEG 1080p30 records at ~66 Mbit/s, ~30 GB an
+   hour; the front's H.264 at ~1 GB an hour. With `RECORD_MAX_GB=250` that
+   is roughly 8 hours of driving kept, not 14 days: the age limit rarely
+   applies and the size limit does the work. Re-encoding the rear
+   (`x264enc`, decision 3's option) stays off until the bench shows the
+   headroom; a lower rear resolution is the cheaper lever if 8 hours is
+   too short.

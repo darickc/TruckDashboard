@@ -134,9 +134,24 @@ CAMERA_REAR=
 CAMERA_AUTO_REVERSE=
 CAMERA_REVERSE_DEBOUNCE_MS=
 CAMERA_REVERSE_HOLD_MS=
+# CAMERA_TAP_CLOSE  1 or empty: a tap anywhere on the touchscreen closes
+#            the camera on screen (camera mode has no buttons; owner,
+#            2026-11-29). 0: off, only the camera switch closes it.
+CAMERA_TAP_CLOSE=
 # CAMERA_CAPS  camera-manager: caps and decoder after v4l2src. Empty: the
 #            bench webcam's 640x480 MJPEG (ADR-0026).
 CAMERA_CAPS=
+# CAMERA_CAPS_FRONT, CAMERA_CAPS_LEFT, CAMERA_CAPS_RIGHT, CAMERA_CAPS_REAR
+#            camera-manager: one camera's caps and decoder in place of
+#            CAMERA_CAPS. A camera that sends H.264 (recorded as it comes,
+#            decoded on the CPU to show it: the Pi 5 has no H.264 decoder):
+#            video/x-h264,width=1920,height=1080,framerate=30/1 ! h264parse ! avdec_h264
+#            MJPEG: image/jpeg,width=1920,height=1080,framerate=30/1 ! jpegdec
+#            After editing: systemctl restart f250-camera-manager
+CAMERA_CAPS_FRONT=
+CAMERA_CAPS_LEFT=
+CAMERA_CAPS_RIGHT=
+CAMERA_CAPS_REAR=
 # CAMERA_MEDIA  camera-manager: gstreamer (in-process; records) or launch
 #            (a gst-launch-1.0 child for the camera on screen; never records:
 #            the display path bench-tested on 2026-11-10). Empty: gstreamer

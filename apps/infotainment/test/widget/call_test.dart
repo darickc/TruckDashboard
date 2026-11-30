@@ -249,7 +249,7 @@ void main() {
   // Camera mode (ADR-0045 amendment): the camera's window covers x 220–800,
   // so the call goes in the left column, and the cameras stay reachable.
   const rearLive = CameraView(camera: CameraId.rear, reason: CameraReason.cameraSwitch, feed: FeedState.live);
-  const cameraWindow = Rect.fromLTWH(220, 44, 580, 436);
+  const cameraWindow = Rect.fromLTWH(0, 44, 800, 436);
   final recording = RecordingStatus(
     cameras: const [
       CameraRecording(camera: CameraId.rear, state: RecordingState.recording, segment: 'b00042-s000317.mkv'),
@@ -262,44 +262,27 @@ void main() {
     clockTrusted: true,
   );
 
-  testWidgets('camera mode: the call in the column, the cameras as arrows, the window untouched', (tester) async {
+  testWidgets('camera mode: a call never covers the picture; a tap closes the camera to answer',
+      (tester) async {
+    // Owner, 2026-11-29: camera mode is the picture alone, full width. A
+    // call is answered from the screens (or the knob) once a tap closes it.
     final sim = SimulatedAudioSource(autoRun: false);
     final cams = FakeCameras(up(rearLive));
     await Harness.start(tester, audio: sim, cameras: cams);
-    expect(key('camera-area'), findsOneWidget);
+    sim.ring();
+    await tester.pump();
     expect(key('call-bar'), findsNothing);
-    expect(find.descendant(of: key('camera-front'), matching: find.text('Front')), findsOneWidget);
-
-    final id = sim.ring();
-    await tester.pump();
-    final bar = tester.getRect(key('call-bar'));
-    expect(bar.right, lessThanOrEqualTo(220), reason: 'never over the camera\'s window');
-    expect(bar.top, greaterThanOrEqualTo(44));
     expect(tester.getRect(key('camera-area')), cameraWindow);
-    expect(callText(tester), 'Simulated Caller');
-    for (final k in ['call-answer', 'call-hang-up']) {
-      final r = tester.getRect(key(k));
-      expect(r.height, greaterThanOrEqualTo(kMinTouch), reason: k);
-      expect(r.right, lessThanOrEqualTo(220), reason: k);
-    }
-    // Every camera is still a button, an arrow now, and still switches.
-    for (final c in ['camera-front', 'camera-left', 'camera-rear', 'camera-right', 'camera-close']) {
-      expect(tester.getSize(key(c)).height, greaterThanOrEqualTo(kMinTouch), reason: c);
-    }
-    expect(find.descendant(of: key('camera-front'), matching: find.text('Front')), findsNothing);
-    await tester.tap(key('camera-left'));
-    await tester.pump();
-    expect(cams.moves, [SwitchMove.left]);
 
+    await tester.tapAt(const Offset(400, 260));
+    await tester.pump();
+    expect(cams.moves, [SwitchMove.press]);
+    cams.status = up(CameraView.none);
+    await tester.pump();
+    expect(key('camera-area'), findsNothing);
     await tester.tap(key('call-answer'));
     await tester.pump();
     expect(sim.status.value.report!.call!.phase, CallPhase.active);
-    expect(key('call-mute'), findsOneWidget);
-    await sim.hangUp(id);
-    await tester.pump();
-    expect(key('call-bar'), findsNothing);
-    expect(find.descendant(of: key('camera-front'), matching: find.text('Front')), findsOneWidget,
-        reason: 'the column is back as it was');
   });
 
   for (final theme in DayNight.values) {
@@ -324,12 +307,7 @@ void main() {
             final why = '${call.phase} rec=${rec != null} alert=$alert';
             expect(tester.takeException(), isNull, reason: why);
             expect(tester.getRect(key('camera-area')), cameraWindow, reason: why);
-            expect(tester.getRect(key('camera-controls')), const Rect.fromLTWH(0, 44, 220, 436), reason: why);
-            expect(tester.getRect(key('call-bar')).right, lessThanOrEqualTo(220), reason: why);
-            for (final c in ['camera-front', 'camera-left', 'camera-rear', 'camera-right', 'camera-close',
-              if (rec != null) 'camera-save-clip']) {
-              expect(tester.getSize(key(c)).height, greaterThanOrEqualTo(kMinTouch), reason: '$why $c');
-            }
+            expect(key('call-bar'), findsNothing, reason: why);
           }
         }
       }

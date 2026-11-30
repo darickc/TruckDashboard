@@ -559,22 +559,22 @@ echo "camera-start"
 CSTUB="$T/camera-manager"
 printf '#!/bin/sh\necho "$@"\n' >"$CSTUB"; chmod +x "$CSTUB"
 cam() { env -i PATH="$PATH" F250_CAMERA_BIN="$CSTUB" "$@" bash agl/rootfs/opt/f250/libexec/camera-start 2>/dev/null; }
-check "no cameras: the socket and the settings file" "[[ \"\$(cam)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings' ]]"
-check "empty settings: no cameras" "[[ \"\$(cam CAMERA_FRONT= CAMERA_LEFT= CAMERA_RIGHT= CAMERA_REAR= CAMERA_CAPS=)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings' ]]"
-check "each camera named"   "[[ \"\$(cam CAMERA_REAR=/dev/video0 CAMERA_LEFT=/dev/v4l/by-path/usb-x-video-index0 CAMERA_FRONT=/dev/video2)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --camera front=/dev/video2 --camera left=/dev/v4l/by-path/usb-x-video-index0 --camera rear=/dev/video0' ]]"
-check "caps passed as one argument" "[[ \"\$(env -i PATH=\"\$PATH\" F250_CAMERA_BIN=/bin/echo CAMERA_CAPS='video/x-raw,width=640 ! videoscale' bash agl/rootfs/opt/f250/libexec/camera-start 2>/dev/null)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --caps video/x-raw,width=640 ! videoscale' ]]"
-check "no recording without the data drive" "[[ \"\$(cam CAMERA_FRONT=/dev/video0 CAMERA_REAR=/dev/video2 RECORD_CAMERAS=front,rear DATA_DRIVE=0)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --camera front=/dev/video0 --camera rear=/dev/video2' ]]"
-check "records the cameras that have a device" "[[ \"\$(cam CAMERA_REAR=/dev/video2 RECORD_CAMERAS='front, rear' DATA_DRIVE=1)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --camera rear=/dev/video2 --recording-allowed --record-dir /var/lib/f250/storage/video --record-drive /var/lib/f250/storage --record rear' ]]"
-check "records front and rear" "[[ \"\$(cam CAMERA_FRONT=/dev/video0 CAMERA_REAR=/dev/video2 RECORD_CAMERAS=front,rear DATA_DRIVE=1 CAMERA_MEDIA=gstreamer)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --camera front=/dev/video0 --camera rear=/dev/video2 --media gstreamer --recording-allowed --record-dir /var/lib/f250/storage/video --record-drive /var/lib/f250/storage --record front,rear' ]]"
+check "no cameras: the socket and the settings file" "[[ \"\$(cam)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --tap-close' ]]"
+check "empty settings: no cameras" "[[ \"\$(cam CAMERA_FRONT= CAMERA_LEFT= CAMERA_RIGHT= CAMERA_REAR= CAMERA_CAPS=)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --tap-close' ]]"
+check "each camera named"   "[[ \"\$(cam CAMERA_REAR=/dev/video0 CAMERA_LEFT=/dev/v4l/by-path/usb-x-video-index0 CAMERA_FRONT=/dev/video2)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --tap-close --camera front=/dev/video2 --camera left=/dev/v4l/by-path/usb-x-video-index0 --camera rear=/dev/video0' ]]"
+check "caps passed as one argument" "[[ \"\$(env -i PATH=\"\$PATH\" F250_CAMERA_BIN=/bin/echo CAMERA_CAPS='video/x-raw,width=640 ! videoscale' bash agl/rootfs/opt/f250/libexec/camera-start 2>/dev/null)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --tap-close --caps video/x-raw,width=640 ! videoscale' ]]"
+check "no recording without the data drive" "[[ \"\$(cam CAMERA_FRONT=/dev/video0 CAMERA_REAR=/dev/video2 RECORD_CAMERAS=front,rear DATA_DRIVE=0)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --tap-close --camera front=/dev/video0 --camera rear=/dev/video2' ]]"
+check "records the cameras that have a device" "[[ \"\$(cam CAMERA_REAR=/dev/video2 RECORD_CAMERAS='front, rear' DATA_DRIVE=1)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --tap-close --camera rear=/dev/video2 --recording-allowed --record-dir /var/lib/f250/storage/video --record-drive /var/lib/f250/storage --record rear' ]]"
+check "records front and rear" "[[ \"\$(cam CAMERA_FRONT=/dev/video0 CAMERA_REAR=/dev/video2 RECORD_CAMERAS=front,rear DATA_DRIVE=1 CAMERA_MEDIA=gstreamer)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --tap-close --camera front=/dev/video0 --camera rear=/dev/video2 --media gstreamer --recording-allowed --record-dir /var/lib/f250/storage/video --record-drive /var/lib/f250/storage --record front,rear' ]]"
 check "left and right are never recorded" "! cam CAMERA_LEFT=/dev/video0 RECORD_CAMERAS=left DATA_DRIVE=1 >/dev/null"
 DF=agl/rootfs/etc/default/f250
 check "recording on by default for front and rear" "has_line $DF 'RECORD_CAMERAS=front,rear' && has_line $DF 'RECORD_MAX_GB=250' && has_line $DF 'RECORD_SYNC_S=1'"
 check "a device with a space refused" "! cam 'CAMERA_REAR=/dev/video 0' >/dev/null"
-check "data drive, no RECORD_CAMERAS: the screen may still turn recording on" "[[ \"\$(cam DATA_DRIVE=1 RECORD_CAMERAS=)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --recording-allowed --record-dir /var/lib/f250/storage/video --record-drive /var/lib/f250/storage' ]]"
+check "data drive, no RECORD_CAMERAS: the screen may still turn recording on" "[[ \"\$(cam DATA_DRIVE=1 RECORD_CAMERAS=)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --tap-close --recording-allowed --record-dir /var/lib/f250/storage/video --record-drive /var/lib/f250/storage' ]]"
 check "camera-manager: a state directory for the screen's settings (ADR-0029)" "grep -qx 'StateDirectory=f250-camera' agl/rootfs/etc/systemd/system/f250-camera-manager.service && grep -q 'F250_CAMERA_SETTINGS:-/var/lib/f250-camera/settings' agl/rootfs/opt/f250/libexec/camera-start"
 check "dashboard: preferences kept in its state directory (ADR-0029)" "grep -qx 'Environment=F250_SETTINGS_FILE=/var/lib/f250-dashboard/settings.json' agl/rootfs/etc/systemd/system/f250-dashboard.service && grep -qx 'StateDirectory=f250-dashboard' agl/rootfs/etc/systemd/system/f250-dashboard.service && grep -q \"F250_SETTINGS_FILE\" apps/infotainment/lib/core/settings_store_io.dart"
 check "camera-start's options exist in camera-manager" "grep -q 'pub settings_file: Option<PathBuf>' services/camera-manager/src/config.rs && grep -q 'pub recording_allowed: bool' services/camera-manager/src/config.rs"
-CB='--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings'
+CB='--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings --tap-close'
 check "automatic reverse: on with TRANSPORT=can (ADR-0046)" "[[ \"\$(cam TRANSPORT=can)\" == \"$CB --auto-reverse --gateway unix:/run/f250/vehicle.sock\" ]]"
 check "automatic reverse: off with the simulator or the MX+" "[[ \"\$(cam TRANSPORT=sim)\" == \"$CB\" && \"\$(cam TRANSPORT=obdlink)\" == \"$CB\" ]]"
 check "automatic reverse: 0 turns it off on CAN, 1 forces it" "[[ \"\$(cam TRANSPORT=can CAMERA_AUTO_REVERSE=0)\" == \"$CB\" && \"\$(cam CAMERA_AUTO_REVERSE=1)\" == \"$CB --auto-reverse --gateway unix:/run/f250/vehicle.sock\" ]]"
@@ -586,6 +586,18 @@ check "clock trust: in the settings file, empty; camera-manager has the choice" 
 check "automatic reverse: in the settings file, empty" "has_line $DF 'CAMERA_AUTO_REVERSE=' && has_line $DF 'CAMERA_REVERSE_DEBOUNCE_MS=' && has_line $DF 'CAMERA_REVERSE_HOLD_MS='"
 check "automatic reverse: camera-start's options exist in camera-manager and the gateway's reader" "grep -q 'pub auto_reverse: bool' services/camera-manager/src/config.rs && grep -q 'pub reverse_debounce_ms: u64' services/camera-manager/src/config.rs && grep -q 'pub reverse_hold_ms: u64' services/camera-manager/src/config.rs && grep -q 'default_value = \"unix:/run/f250/vehicle.sock\"' services/camera-manager/src/config.rs && grep -q 'RuntimeDirectory=f250\$' agl/rootfs/etc/systemd/system/f250-gateway.service"
 check "automatic reverse: the gateway's sandbox allows CAN sockets, camera-manager reaches its socket as group f250" "grep -q 'RestrictAddressFamilies=.*AF_CAN' agl/rootfs/etc/systemd/system/f250-gateway.service && grep -qx 'Group=f250' agl/rootfs/etc/systemd/system/f250-camera-manager.service && grep -qx 'RestrictAddressFamilies=AF_UNIX' agl/rootfs/etc/systemd/system/f250-camera-manager.service"
+
+camcaps_ok() {
+  local stub="$T/camera-args"
+  printf '#!/bin/sh\nprintf "%%s\\n" "$@"\n' >"$stub"; chmod +x "$stub"
+  local got want
+  got="$(env -i PATH="$PATH" F250_CAMERA_BIN="$stub" CAMERA_CAPS_FRONT='video/x-h264,width=1920 ! h264parse ! avdec_h264' CAMERA_CAPS_REAR='image/jpeg ! jpegdec' bash agl/rootfs/opt/f250/libexec/camera-start 2>/dev/null | tail -4)"
+  want="$(printf '%s\n' --camera-caps 'front=video/x-h264,width=1920 ! h264parse ! avdec_h264' --camera-caps 'rear=image/jpeg ! jpegdec')"
+  [[ "$got" == "$want" ]]
+}
+check "per-camera caps passed as one argument each" "camcaps_ok && has_line $DF 'CAMERA_CAPS_FRONT=' && has_line $DF 'CAMERA_CAPS_REAR=' && grep -q 'pub camera_caps: Vec<(Camera, String)>' services/camera-manager/src/config.rs"
+check "tap to close: on by default, 0 turns it off, a bad value keeps it on" "[[ \"\$(cam CAMERA_TAP_CLOSE=0)\" == '--listen unix:/run/f250-camera/camera.sock --settings-file /var/lib/f250-camera/settings' && \"\$(cam CAMERA_TAP_CLOSE=yes)\" == \"$CB\" ]]"
+check "tap to close: camera-manager has the option and may read the touchscreen" "grep -q 'pub tap_close: bool' services/camera-manager/src/config.rs && grep -qx 'SupplementaryGroups=video input' agl/rootfs/etc/systemd/system/f250-camera-manager.service && grep -qx 'DeviceAllow=char-input r' agl/rootfs/etc/systemd/system/f250-camera-manager.service && has_line $DF 'CAMERA_TAP_CLOSE='"
 
 echo "grow-root"
 # A fake sysfs for the card: <disk sectors> then partitions as <n>:<start>:<size>
@@ -825,10 +837,10 @@ done
 CM=$U/f250-camera-manager.service
 check "camera-manager: starts via its wrapper" "grep -qx 'ExecStart=/opt/f250/libexec/camera-start' $CM"
 check "camera-manager: power-manager's socket is camera-manager's" "grep -q 'F250_CAMERA_SOCK:-/run/f250-camera/camera.sock' agl/rootfs/opt/f250/libexec/camera-start && grep -qx 'RuntimeDirectory=f250-camera' $CM && grep -qx 'Environment=CAMERA_MANAGER=unix:/run/f250-camera/camera.sock' $PM"
-check "camera-manager: agl-driver (Wayland), group f250 (the socket), video" "grep -qx 'User=agl-driver' $CM && grep -qx 'Group=f250' $CM && grep -qx 'SupplementaryGroups=video' $CM && grep -qx 'UMask=0007' $CM && grep -qx 'RuntimeDirectoryMode=0750' $CM"
+check "camera-manager: agl-driver (Wayland), group f250 (the socket), video and input" "grep -qx 'User=agl-driver' $CM && grep -qx 'Group=f250' $CM && grep -qx 'SupplementaryGroups=video input' $CM && grep -qx 'UMask=0007' $CM && grep -qx 'RuntimeDirectoryMode=0750' $CM"
 check "camera-manager: the compositor's Wayland socket" "grep -qx 'Environment=XDG_RUNTIME_DIR=/run/user/1001' $CM && grep -qx 'Environment=WAYLAND_DISPLAY=wayland-0' $CM && grep -qx 'ProtectHome=read-only' $CM && grep -qx 'After=agl-compositor.service' $CM"
 check "camera-manager: not bound to the compositor (it retries)" "! grep -q '^BindsTo=' $CM && ! grep -q '^PartOf=' $CM && grep -qx 'Restart=on-failure' $CM"
-check "camera-manager: reaches only cameras" "grep -qx 'DevicePolicy=closed' $CM && [[ \"\$(grep -c '^DeviceAllow=' $CM)\" == 1 ]] && grep -qx 'DeviceAllow=char-video4linux rw' $CM"
+check "camera-manager: reaches only cameras, and input devices read-only" "grep -qx 'DevicePolicy=closed' $CM && [[ \"\$(grep -c '^DeviceAllow=' $CM)\" == 2 ]] && grep -qx 'DeviceAllow=char-video4linux rw' $CM && grep -qx 'DeviceAllow=char-input r' $CM"
 check "camera-manager: no network" "grep -qx 'PrivateNetwork=yes' $CM && grep -qx 'RestrictAddressFamilies=AF_UNIX' $CM"
 check "camera-manager: GStreamer's registry in its cache" "grep -qx 'CacheDirectory=f250-camera' $CM && grep -qx 'Environment=XDG_CACHE_HOME=/var/cache/f250-camera' $CM"
 check "camera-manager: writes only the recordings, after the drive mounts" "[[ \"\$(grep '^ReadWritePaths=' $CM)\" == 'ReadWritePaths=-/var/lib/f250/storage/video' ]] && grep -qx 'After=var-lib-f250-storage.mount' $CM"
@@ -840,15 +852,14 @@ check "camera-manager: the image has gst-launch-1.0 (gstreamer1.0)" "grep -qx ' 
 check "camera-manager: the image can record (matroska, multifile)" "grep -qx '    gstreamer1.0-plugins-good-matroska \\\\' agl/meta-f250/recipes-platform/images/agl-f250-base.inc && grep -qx '    gstreamer1.0-plugins-good-multifile \\\\' agl/meta-f250/recipes-platform/images/agl-f250-base.inc"
 check "camera-manager: the recipe links GStreamer" "grep -q '^DEPENDS += \"gstreamer1.0 glib-2.0\"' agl/meta-f250/recipes-f250/f250-services/f250-services.bb"
 # The camera window's area (ADR-0009) must match the dashboard's camera mode:
-# right of the button column, below the status bar (where alerts show), and
-# one row short of the bottom: the compositor ignores an area that reaches it
-# (config.toml says more).
+# full width (no buttons, owner 2026-11-29), below the status bar (where
+# alerts show), and one row short of the bottom: the compositor ignores an
+# area that reaches it (config.toml says more).
 th=apps/infotainment/lib/ui/theme.dart
 sb="$(sed -n 's/^const kStatusBarHeight = \([0-9]*\)\.0;$/\1/p' $th)"
-cw="$(sed -n 's/^const kCameraControlsWidth = \([0-9]*\)\.0;$/\1/p' $th)"
-check "activation area: theme constants read" "[[ -n '$sb' && -n '$cw' ]]"
+check "activation area: theme constants read" "[[ -n '$sb' ]]"
 sed -n '/^\[window_activation_area\]$/,$p' agl/flutter/config.toml | grep -v '^#' >"$T/area.toml"
-check "activation area right of the camera buttons, below the status bar" "in_order '$T/area.toml' '[window_activation_area]' 'x = $cw' 'y = $sb' 'width = $((800 - cw))' 'height = $((480 - sb - 1))'"
+check "activation area full width, below the status bar" "in_order '$T/area.toml' '[window_activation_area]' 'x = 0' 'y = $sb' 'width = 800' 'height = $((480 - sb - 1))'"
 check "recorder has no network or devices" "grep -qx 'PrivateNetwork=yes' $U/f250-recorder.service && grep -qx 'PrivateDevices=yes' $U/f250-recorder.service && grep -qx 'RestrictAddressFamilies=AF_UNIX' $U/f250-recorder.service"
 check "dashboard reaches only the GPU" "grep -qx 'DevicePolicy=closed' $U/f250-dashboard.service && [[ \"\$(grep -c '^DeviceAllow=' $U/f250-dashboard.service)\" == 1 ]] && grep -qx 'DeviceAllow=char-drm rw' $U/f250-dashboard.service"
 check "dashboard has no network" "grep -qx 'PrivateNetwork=yes' $U/f250-dashboard.service && grep -qx 'RestrictAddressFamilies=AF_UNIX' $U/f250-dashboard.service"

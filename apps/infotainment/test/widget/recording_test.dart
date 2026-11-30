@@ -160,49 +160,17 @@ void main() {
     expect(find.textContaining('more'), findsOneWidget);
   });
 
-  testWidgets('camera mode: REC dots on recording cameras, Save clip saves and says so',
+  testWidgets('camera mode: recording shows in the status bar, nothing over the picture',
       (tester) async {
+    // Owner, 2026-11-29: camera mode is the picture alone. Save clip stays on
+    // the Cameras screen (below); the status bar's chip says what records.
     final cams = FakeCameras(up(rearLive, recording: rec([frontRec, rearRec])));
     await Harness.start(tester, cameras: cams);
-    expect(find.byKey(const ValueKey('camera-rec-dot-front')), findsOneWidget);
-    expect(find.byKey(const ValueKey('camera-rec-dot-rear')), findsOneWidget);
-    expect(find.byKey(const ValueKey('camera-rec-dot-left')), findsNothing);
-    // The column stays clear of the camera window.
-    final save = tester.getRect(find.byKey(const ValueKey('camera-save-clip')));
-    expect(save.right, lessThanOrEqualTo(kCameraControlsWidth));
-    expect(save.height, greaterThanOrEqualTo(kMinTouch));
-
-    await tester.tap(find.byKey(const ValueKey('camera-save-clip')));
-    await tester.pump();
-    expect(cams.saves, 1);
-    expect(find.text('Saved'), findsOneWidget);
-    expect(find.text('4 segments saved, 4 to come'), findsOneWidget);
-    await tester.pump(kSaveClipResultFor);
-    expect(find.text('Save clip'), findsOneWidget);
-
-    // A refusal says why.
-    cams.saveResult = const SaveClipResult(saved: false, detail: 'Saved clips are full (25 GB)');
-    await tester.tap(find.byKey(const ValueKey('camera-save-clip')));
-    await tester.pump();
-    expect(find.text('Not saved'), findsOneWidget);
-    expect(find.text('Saved clips are full (25 GB)'), findsOneWidget);
-    await tester.pump(kSaveClipResultFor);
-
-    // camera-manager not answering.
-    cams.saveError = StateError('gone');
-    await tester.tap(find.byKey(const ValueKey('camera-save-clip')));
-    await tester.pump();
-    expect(find.text("camera-manager didn't answer"), findsOneWidget);
-    await tester.pump(kSaveClipResultFor);
-
-    // Rear stops: its dot goes. Recording off: no Save clip.
-    cams.status = up(rearLive, recording: rec([frontRec, rearDown]));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('camera-rec-dot-rear')), findsNothing);
-    cams.status = up(rearLive, recording: RecordingStatus.off);
-    await tester.pump();
+    expect(find.byKey(const ValueKey('rec-chip')), findsOneWidget);
     expect(find.byKey(const ValueKey('camera-save-clip')), findsNothing);
-    expect(find.byKey(const ValueKey('camera-rec-dot-front')), findsNothing);
+    expect(find.byKey(const ValueKey('camera-rec-dot-rear')), findsNothing);
+    expect(tester.getRect(find.byKey(const ValueKey('rec-chip'))).bottom,
+        lessThanOrEqualTo(kStatusBarHeight));
   });
 
   testWidgets('the Cameras screen reports recording and saves a clip', (tester) async {

@@ -103,13 +103,13 @@ no frames.
 
 The dashboard's side (`apps/infotainment/lib/ui/shell/camera_mode.dart`,
 [BENCH] 2026-11-10): while camera-manager reports a camera, every tab gives
-way to camera mode (owner, 2026-11-10: the biggest picture, no camera strip).
+way to camera mode (owner, 2026-11-10: the biggest picture, no camera strip;
+2026-11-29: full width, tap to close, ADR-0009 amendment).
 
 | Region (px) | What |
 |---|---|
 | y 0–44, full width | Status bar, with the camera's name (or REVERSE). While an alert is active it takes this bar's place, with a SIM mark on simulated data: above the camera, never under it |
-| y 44–480, x 0–220 | Front, Left, Rear, Right and Close, about 85 px tall each: the same moves as the switch. The current camera's button is highlighted |
-| y 44–479, x 220–800 | The camera window, 580×435 (a 4:3 picture fills it). Under it, the dashboard's area: "Starting…", "unavailable" with camera-manager's reason, or, while live, a note that shows only if the window isn't there |
+| y 44–479, full width | The camera window, 800×435 (owner, 2026-11-29: the biggest picture, all of it). A 16:9 picture shows whole at 773×435 with bars at the sides; nothing is cropped. No buttons: a tap anywhere closes the camera (camera-manager reads the touchscreen, since its window takes no input), and the switch changes cameras. Under the window, the dashboard's area: "Starting…", "unavailable" with camera-manager's reason, or, while live, a note that shows only if the window isn't there |
 
 The window stops one row short of the bottom: agl-compositor 0.0.24 ignored
 an activation area reaching the screen's bottom edge and showed the camera

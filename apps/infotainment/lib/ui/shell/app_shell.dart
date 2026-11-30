@@ -91,12 +91,7 @@ class _AppShellState extends State<AppShell> {
               bannerAlerts(s).isEmpty ? const StatusBar() : const AlertBanner(compact: true),
         ),
       ),
-      Expanded(
-        child: Row(children: [
-          CameraControls(view: view, recording: cameras.recording, simulated: cameras.simulated),
-          Expanded(child: CameraArea(view: view, simulated: cameras.simulated)),
-        ]),
-      ),
+      Expanded(child: CameraArea(view: view, simulated: cameras.simulated)),
     ]);
   }
 

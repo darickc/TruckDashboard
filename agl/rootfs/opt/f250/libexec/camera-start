@@ -10,6 +10,9 @@
 #   CAMERA_CAPS   caps and decoder after v4l2src; empty: camera-manager's
 #       default (the bench webcam's 640x480 MJPEG, ADR-0026). The part before
 #       the first `!` is what the camera sends and what is recorded.
+#   CAMERA_CAPS_FRONT, CAMERA_CAPS_LEFT, CAMERA_CAPS_RIGHT, CAMERA_CAPS_REAR
+#       one camera's caps and decoder in place of CAMERA_CAPS, e.g. an H.264
+#       front beside an MJPEG rear. Empty: CAMERA_CAPS.
 #   CAMERA_MEDIA  gstreamer (in-process, records) or launch (gst-launch-1.0
 #       children, the bench-tested display path, no recording); empty:
 #       camera-manager's default for its build.
@@ -32,6 +35,9 @@
 #   CAMERA_REVERSE_DEBOUNCE_MS, CAMERA_REVERSE_HOLD_MS   examples: how long
 #       reverse must last before the rear view comes up, and how long it
 #       stays after; empty: camera-manager's defaults (150, 2000).
+#   CAMERA_TAP_CLOSE   1 or empty: a tap anywhere on the touchscreen closes
+#       the camera on screen (owner, 2026-11-29: camera mode has no buttons,
+#       the picture is full width). 0: off, only the switch closes it.
 #
 # Settings saved on the dashboard's Settings tab (ADR-0029) live in
 # /var/lib/f250-camera/settings and, once saved, replace the CAMERA_* and
@@ -49,6 +55,11 @@ BIN="${F250_CAMERA_BIN:-/opt/f250/bin/camera-manager}"
 STORAGE="${F250_STORAGE:-/var/lib/f250/storage}"
 
 args=(--listen "unix:$SOCK" --settings-file "$SETTINGS")
+case "${CAMERA_TAP_CLOSE:-1}" in
+  1) args+=(--tap-close) ;;
+  0) ;;
+  *) echo "CAMERA_TAP_CLOSE must be 0, 1 or empty, got $CAMERA_TAP_CLOSE: 1" >&2; args+=(--tap-close) ;;
+esac
 for pair in front:CAMERA_FRONT left:CAMERA_LEFT right:CAMERA_RIGHT rear:CAMERA_REAR; do
   name="${pair%%:*}"
   var="${pair#*:}"
@@ -61,6 +72,10 @@ done
 if [[ -n "${CAMERA_CAPS:-}" ]]; then
   args+=(--caps "$CAMERA_CAPS")
 fi
+for pair in front:CAMERA_CAPS_FRONT left:CAMERA_CAPS_LEFT right:CAMERA_CAPS_RIGHT rear:CAMERA_CAPS_REAR; do
+  var="${pair#*:}"
+  [[ -n "${!var:-}" ]] && args+=(--camera-caps "${pair%%:*}=${!var}")
+done
 if [[ -n "${CAMERA_MEDIA:-}" ]]; then
   args+=(--media "$CAMERA_MEDIA")
 fi

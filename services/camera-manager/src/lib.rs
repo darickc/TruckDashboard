@@ -17,6 +17,7 @@
 //!   the run counter.
 //! - [`manager`]: the control loop around `crates/camera-policy`.
 //! - [`server`]: the gRPC service.
+//! - [`touch`]: tap anywhere to close the camera on screen.
 //!
 //! Status: `[SIM]`. The loop's tests run against a fake `gst-launch` and a
 //! fake media; the GStreamer media's tests run real pipelines from
@@ -35,3 +36,4 @@ pub mod media;
 pub mod pipeline;
 pub mod reverse_link;
 pub mod server;
+pub mod touch;

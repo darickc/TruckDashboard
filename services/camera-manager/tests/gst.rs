@@ -229,6 +229,7 @@ async fn camera_manager_records_with_real_pipelines_and_stops_cleanly() {
     let s = Settings {
         cameras: vec![(Camera::Rear, "/dev/unused".into())],
         caps: CAPS.into(),
+        camera_caps: Vec::new(),
         sink: SINK.into(),
         gst_launch: "unused".into(),
         frame_timeout: Duration::from_millis(1000),

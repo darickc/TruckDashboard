@@ -347,7 +347,7 @@ off the external hard disk on 2026-11-07; ADR-0004 amendment); it built AGL 22.0
       it; without a microphone calls stay on the phone), publishes the call in `f250.audio.v1` with `AnswerCall`,
       `HangUp` and `SetMicMuted`, pauses the music for a call and resumes it after, and skips prompts during one; the
       dashboard shows the call over every screen under the alert banner (Answer/Decline, then the time, Mute, Hang up),
-      and in camera mode in the left column, the cameras as a 2×2 grid of arrows, never over the picture. The knob's
+      and never over a camera's picture (since 2026-11-29 camera mode has no column: a tap closes it). The knob's
       push answers a ringing call and hangs up one in progress; the knob display gets the call as a `P1` frame and it
       takes over the dial, touches ignored (frame and model host-tested; nothing drawn without the board). A phone that
       doesn't ring in-band (its gateway's call audio link not active while ringing) is rung through the speakers with a
@@ -514,7 +514,7 @@ off the external hard disk on 2026-11-07; ADR-0004 amendment); it built AGL 22.0
       timeout, dropping moves older than 1 s; 6 tests against a fake camera-manager, and both binaries end to
       end on the Mac. Packaged `[SIM]` (ADR-0026 decision 7): `f250-camera-manager.service` (agl-driver, group
       f250, video; sandboxed), `camera-start` with `CAMERA_FRONT/LEFT/RIGHT/REAR` (by-path names) in `/etc/default/f250`, the socket
-      at `/run/f250-camera/camera.sock`, the activation area (x 220, y 44, 580×435 since 2026-11-10: buttons on the left, alerts in the status bar) in the bundle's `config.toml`, and
+      at `/run/f250-camera/camera.sock`, the activation area (x 0, y 44, 800×435 since 2026-11-29: full width, alerts in the status bar) in the bundle's `config.toml`, and
       `camera-ctl` for moves by hand; in `make deploy` and both images, checked by `make agl-test`. `[BENCH]`
       2026-11-10 with two webcams ([agl.md](setup/agl.md) check 14): live in 0.7 s through the service and its
       sandbox, the picture in the activation area under the dashboard's camera mode, frame counting verified, a
@@ -546,6 +546,14 @@ off the external hard disk on 2026-11-07; ADR-0004 amendment); it built AGL 22.0
       (timesyncd doesn't run on the image). In the Yocto images from `f3bf43b` (camera-manager
       with GStreamer, the four recording packages): the development image flashed and recording `[BENCH]`. Still to do: a real drive and pulls of the power (ADR-0027 "To measure"), truck cameras (H33),
       per-camera caps and the reverse decoder.
+      Truck cameras at 1080p `[BENCH]` 2026-11-29 (ADR-0027 and ADR-0009 amendments, bench-log): front an H.264 UVC
+      camera, recorded as it comes and shown with FFmpeg's `avdec_h264` (~16 % of one core; `gstreamer1.0-libav` and
+      `videoparsersbad` in the image recipe, `LICENSE_FLAGS` "commercial" accepted for libav and ffmpeg only; installed
+      by hand, not yet in a built image); rear an AHD 1080p camera through an MJPEG-only USB adapter (~33 % to show,
+      ~30 GB an hour recorded). Per-camera caps (`--camera-caps`, `CAMERA_CAPS_FRONT`…`_REAR`). Camera mode full
+      width (800×435, a 16:9 picture whole at 773×435) with no buttons; a tap anywhere closes it, camera-manager
+      reading the touchscreen itself (`CAMERA_TAP_CLOSE`); the tap that opens a camera doesn't close it. Taps from a
+      virtual touchscreen, not a finger; no reverse from the truck yet.
       Clock trust `[SIM]` 2026-11-17 (ADR-0027 decision 10 amended): `RECORD_TRUST_CLOCK=always` names segments and
       applies the age limit on the clock as it reads, unless before 2026; default still network time, until H20 passes.
       Camera assignment and recording on screen `[SIM]` ([ADR-0029](architecture/adr/0029-settings-screen.md), 2026-11-11):

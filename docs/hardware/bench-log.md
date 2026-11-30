@@ -4037,3 +4037,85 @@ the Arduino `USBHIDConsumerControl` descriptor declares the whole
 consumer-usage range. The knob's firmware sends only volume up/down and
 play/pause (`firmware/knob-display/src/main.cpp`), so it can't send power.
 The phone's AVRCP device has no `KEY_POWER` and isn't read.
+
+## 2026-11-29 — H.264 front and AHD rear cameras at 1080p, full-width camera mode, tap to close [BENCH]
+
+The AGL card on the bench board (192.168.1.190), image `58beac2`, with
+this day's services and dashboard (`make deploy`) and FFmpeg's H.264
+decoder installed by hand (`rpm -i`, below). No truck, no CAN adapter.
+
+**The cameras.**
+
+- **Front: "HD USB Camera", `32e4:2210`** (`USB Cam Manufacturer`), UVC on
+  the Pi's port `xhci-hcd.1` 2. MJPEG, YUYV and **H.264**, each 640×360 to
+  1920×1080 at 30, 20 or 15 fps. 1080p30 H.264: Baseline profile, level
+  5.1, Annex B with SPS/PPS in the stream, a keyframe every 60 frames (2 s),
+  about 3.2 Mbit/s streamed and 2.3 Mbit/s recorded in a dim room
+  (17.3 MB/min). Its 640×480 mode crops the sides of the 16:9 picture
+  (frames compared side by side); 1080p shows all of it.
+- **Rear: an AHD 1080p camera through a 1080p AHD-to-USB adapter,
+  MACROSILICON `ff02:afa1` ("AFN_CAP")**, UVC on port `xhci-hcd.0` 2.
+  MJPEG 640×480 to 1920×1080 (30 fps at 1080p, up to 60 at 720p and
+  below) and YUYV (5 fps at 1080p); **no H.264**. The camera draws its own
+  parking lines. At 1080p the picture has more detail than 640×480 scaled
+  up (the same region compared at full size), so the adapter passes real
+  AHD 1080p. MJPEG 1080p30 recorded at **493 MB per minute (66 Mbit/s,
+  about 30 GB an hour)**; its controls are brightness, contrast, saturation
+  and hue only, no JPEG quality.
+
+**FFmpeg's H.264 decoder on the image.** The image had no `h264parse` and
+no H.264 decoder. `gstreamer1.0-libav` and `ffmpeg` carry
+`LICENSE_FLAGS = "commercial"`, accepted for those two recipes only
+(`agl-build.sh`), as `meta-agl-ic-container` does. Built in the VM (`bitbake
+gstreamer1.0-libav gstreamer1.0-plugins-bad`, 5 min from sstate) and
+installed with `rpm -i` after `rpm -i --test`: `gstreamer1.0-libav`,
+`gstreamer1.0-plugins-bad-videoparsersbad`, `libgstcodecparsers-1.0-0`,
+`libavcodec62`, `libavformat62`, `libavfilter11`, `libavutil60`,
+`libswresample6`, `libswscale9` and `libtheora` (which `libavcodec62`
+needs). `h264parse` and `avdec_h264` then load. The image recipe has them
+from now on; not yet in a built image.
+
+**Settings** (`/etc/default/f250`, backup `f250.pre-h264-20261129`;
+per-camera caps are new in camera-manager, `--camera-caps`):
+
+    CAMERA_CAPS_FRONT=video/x-h264,width=1920,height=1080,framerate=30/1 ! h264parse ! avdec_h264
+    CAMERA_CAPS_REAR=image/jpeg,width=1920,height=1080,framerate=30/1 ! jpegdec
+
+**Showing them** (camera-manager's log, `top`):
+
+| | First frame, nothing recording | First frame while recording | camera-manager CPU while shown |
+|---|---|---|---|
+| Front, H.264 1080p30, `avdec_h264` | 397 ms | 172, 840, 1518 ms (waits for the next keyframe, ≤ 2 s) | ~16 % of one core |
+| Rear, MJPEG 1080p30, `jpegdec` | 273 ms | 27, 41, 44 ms | ~33 % of one core |
+
+Recording front and rear with neither shown: camera-manager ~2 % of one
+core. Load average 1.1 with the front shown; SoC 57 °C (no fan).
+
+**Recordings** (recording turned on for the test in the camera settings,
+then put back to off as the owner had it): one-minute segments in both
+folders. The front segment (H.264 as it came): 58.0 s, 1,740 frames at
+30 fps, 29 keyframes; ffmpeg decodes it all. Its first two packets are the
+camera's SPS and PPS alone (33 and 1,052 bytes), which ffmpeg reports as
+"missing picture" and skips. The rear segment: MJPEG 1920×1080 at 30 fps.
+The test segments (~1 GB) are left on the drive for retention.
+
+**Full-width camera mode** (ADR-0009 amendment, owner 2026-11-29): the
+activation area is now x 0, y 44, 800×435, and **agl-compositor honours it
+at x 0** (screenshots). Both cameras' 16:9 pictures show whole at x 13–785,
+y 44–478 (773×435), with bars at the sides, below the alert bar. Nothing
+cropped.
+
+**Tap to close** (`services/camera-manager/src/touch.rs`): camera-manager
+finds the panel, `/dev/input/event11` "10-0038 generic ft5x06 (00)"
+(`BTN_TOUCH`, `INPUT_PROP_DIRECT`), from inside its sandbox
+(`SupplementaryGroups=input`, `DeviceAllow=char-input r`). Taps from a
+uinput virtual touchscreen (800×480, `INPUT_PROP_DIRECT`):
+
+- On the front camera's picture at (400, 260) and (600, 300): closed,
+  "switch: press (from touch)".
+- On the Cameras screen's Front button: the front camera opened and
+  **stayed open** (the touch went down before the camera showed).
+
+Not checked: a finger on the real panel (the virtual device goes the same
+way through the compositor and the reader), reverse from the truck's 230
+frame (no CAN adapter on the bench), and the H.264 image build itself.

@@ -231,6 +231,7 @@ fn settings(root: &Path, cameras: &[(Camera, &str)], record: &[Camera]) -> Setti
             .map(|(c, d)| (*c, (*d).to_string()))
             .collect(),
         caps: "image/jpeg,width=640,height=480 ! jpegdec".into(),
+        camera_caps: Vec::new(),
         sink: "fakesink".into(),
         gst_launch: "unused".into(),
         frame_timeout: Duration::from_millis(250),

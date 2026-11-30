@@ -255,6 +255,7 @@ dependencies = [
  "clap",
  "f250-camera-policy",
  "f250-clock-sync",
+ "f250-evdev",
  "f250-proto",
  "f250-recording",
  "f250-sd-notify",

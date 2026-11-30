@@ -13,7 +13,9 @@
 # Wayland socket in /run/user/1001, which only agl-driver can reach. Group
 # f250, so the API socket (group f250, mode 0770 from UMask) is open to
 # power-manager. /run/f250 is the gateway's and only f250 writes there, so
-# this socket has a directory of its own. `video` for /dev/video*.
+# this socket has a directory of its own. `video` for /dev/video*, `input`
+# for the touchscreen's /dev/input/event* (tap to close, read-only: the
+# camera's window takes no input, owner 2026-11-29).
 #
 # Not bound to the compositor: a compositor restart ends the running
 # pipeline, and camera-manager marks the camera unavailable and restarts the
@@ -43,7 +45,7 @@ NotifyAccess=main
 WatchdogSec=30
 User=agl-driver
 Group=f250
-SupplementaryGroups=video
+SupplementaryGroups=video input
 EnvironmentFile=-/etc/default/f250
 Environment=XDG_RUNTIME_DIR=/run/user/1001
 Environment=WAYLAND_DISPLAY=wayland-0
@@ -67,7 +69,8 @@ StateDirectory=f250-camera
 StateDirectoryMode=0750
 
 # Sandbox (ADR-0021), like the dashboard's, except:
-# - Devices: V4L2 cameras only; waylandsink works without the GPU [BENCH].
+# - Devices: V4L2 cameras, and input devices read-only for tap to close;
+#   waylandsink works without the GPU [BENCH].
 # - MemoryDenyWriteExecute is on: [BENCH] 2026-11-10 with it, the 640x480
 #   MJPEG display pipeline went live and used the same CPU (5.2 % of one
 #   core) with no GStreamer warnings. Only that pipeline was tried.
@@ -90,6 +93,7 @@ PrivateTmp=yes
 PrivateNetwork=yes
 DevicePolicy=closed
 DeviceAllow=char-video4linux rw
+DeviceAllow=char-input r
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectKernelLogs=yes

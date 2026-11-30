@@ -2,7 +2,6 @@ import 'package:f250_infotainment/cameras/camera_state.dart';
 import 'package:f250_infotainment/cameras/simulated_camera_source.dart';
 import 'package:f250_infotainment/core/settings.dart';
 import 'package:f250_infotainment/ui/app_scope.dart';
-import 'package:f250_infotainment/ui/theme.dart';
 import 'package:f250_infotainment/ui/widgets/tap_target.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -15,15 +14,12 @@ const rearLive = CameraView(
     camera: CameraId.rear, reason: CameraReason.cameraSwitch, feed: FeedState.live);
 
 /// The camera area must cover where the compositor puts camera-manager's
-/// window (agl/flutter/config.toml: x 220, y 44, 580×435, one row short of
+/// window (agl/flutter/config.toml: x 0, y 44, 800×435, one row short of
 /// the bottom; make agl-test checks that file against the same constants).
-const cameraWindow = Rect.fromLTWH(220, 44, 580, 436);
+const cameraWindow = Rect.fromLTWH(0, 44, 800, 436);
 
 /// The status bar, or the alert bar in its place: always above the window.
 const topBar = Rect.fromLTWH(0, 0, 800, 44);
-
-bool selected(WidgetTester tester, String key) =>
-    tester.widget<TapTarget>(find.byKey(ValueKey(key))).selected;
 
 void main() {
   setUpAll(loadTestAssets);
@@ -32,7 +28,7 @@ void main() {
 
   void expectCameraMode(WidgetTester tester, String why) {
     expect(rectOf(tester, 'camera-area'), cameraWindow, reason: why);
-    expect(rectOf(tester, 'camera-controls'), const Rect.fromLTWH(0, 44, 220, 436), reason: why);
+    expect(find.byType(TapTarget), findsNothing, reason: '$why: nothing over the picture');
     expect(find.byKey(const ValueKey('camera-strip')), findsNothing, reason: '$why: no strip');
     expect(find.byKey(const ValueKey('nav-back')), findsNothing, reason: '$why: screen replaced');
     expect(tester.takeException(), isNull, reason: why);
@@ -49,7 +45,6 @@ void main() {
     expectCameraMode(tester, 'starting');
     expect(h.textOf('camera-area-title'), 'Starting rear camera…');
     expect(find.text('REAR CAMERA'), findsOneWidget, reason: 'status bar chip');
-    expect(selected(tester, 'camera-rear'), isTrue);
 
     await tester.pump(const Duration(milliseconds: 700));
     expectCameraMode(tester, 'live');
@@ -63,10 +58,9 @@ void main() {
     await tester.pump();
     expectCameraMode(tester, 'from gauges');
     expect(find.text('LEFT CAMERA'), findsOneWidget);
-    expect(selected(tester, 'camera-left'), isTrue);
 
-    // Close goes back to the screen the driver was on.
-    await tester.tap(find.byKey(const ValueKey('camera-close')));
+    // A tap anywhere closes, back to the screen the driver was on.
+    await tester.tapAt(const Offset(700, 400));
     await tester.pump();
     expect(find.byKey(const ValueKey('camera-area')), findsNothing);
     expect(find.byKey(const ValueKey('screen-gauges')), findsOneWidget);
@@ -103,25 +97,15 @@ void main() {
     expect(tester.getCenter(find.byKey(const ValueKey('status-link'))).dx, closeTo(400, 1));
   });
 
-  testWidgets('camera buttons are switch moves, and the current camera is marked', (tester) async {
-    final cams = FakeCameras(up(rearLive));
-    await Harness.start(tester, cameras: cams);
-    for (final (key, move) in [
-      ('camera-front', SwitchMove.forward),
-      ('camera-left', SwitchMove.left),
-      ('camera-rear', SwitchMove.back),
-      ('camera-right', SwitchMove.right),
-      ('camera-close', SwitchMove.press),
-    ]) {
-      await tester.tap(find.byKey(ValueKey(key)));
+  for (final at in [const Offset(5, 50), const Offset(400, 260), const Offset(795, 475)]) {
+    testWidgets('a tap anywhere on the camera area closes it (the switch\'s press): $at', (tester) async {
+      final cams = FakeCameras(up(rearLive));
+      await Harness.start(tester, cameras: cams);
+      await tester.tapAt(at);
       await tester.pump();
-      expect(cams.moves.last, move, reason: key);
-    }
-    final rear = tester.widget<TapTarget>(find.byKey(const ValueKey('camera-rear')));
-    final left = tester.widget<TapTarget>(find.byKey(const ValueKey('camera-left')));
-    expect(rear.selected, isTrue);
-    expect(left.selected, isFalse);
-  });
+      expect(cams.moves, [SwitchMove.press]);
+    });
+  }
 
   testWidgets('an alert takes the status bar, above the camera; the area never moves',
       (tester) async {
@@ -136,8 +120,7 @@ void main() {
     expect(rectOf(tester, 'alert-banner'), topBar);
     expect(rectOf(tester, 'alert-banner').overlaps(cameraWindow), isFalse);
     expectCameraMode(tester, 'with alert');
-    // The camera stays marked by its button; the simulated data by SIM.
-    expect(selected(tester, 'camera-rear'), isTrue);
+    // The simulated data stays marked by SIM.
     expect(find.text('SIM'), findsOneWidget);
   });
 
@@ -148,7 +131,7 @@ void main() {
     await tester.pump();
     expectCameraMode(tester, 'unavailable');
     expect(h.textOf('camera-area-title'), 'Left camera unavailable');
-    expect(h.textOf('camera-area-detail'), 'no left camera (simulated). Use the mirrors.');
+    expect(h.textOf('camera-area-detail'), 'no left camera (simulated). Use the mirrors. Tap to close.');
     // It isn't starting: no timer brings it live.
     await tester.pump(const Duration(seconds: 2));
     expect(h.textOf('camera-area-title'), 'Left camera unavailable');
@@ -164,18 +147,13 @@ void main() {
     expect(area.color, Colors.black);
   });
 
-  testWidgets('the front camera opens from the Cameras screen and its button', (tester) async {
+  testWidgets('the front camera opens from the Cameras screen', (tester) async {
     final h = await Harness.start(tester);
     await h.goTo(AppScreen.cameras);
     await tester.tap(find.byKey(const ValueKey('cameras-open-front')));
     await tester.pump();
     expectCameraMode(tester, 'front');
     expect(find.text('FRONT CAMERA'), findsOneWidget);
-    final front = tester.widget<TapTarget>(find.byKey(const ValueKey('camera-front')));
-    expect(front.selected, isTrue);
-    await tester.tap(find.byKey(const ValueKey('camera-rear')));
-    await tester.pump();
-    expect(find.text('REAR CAMERA'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1)); // the simulated start
   });
 
@@ -187,7 +165,6 @@ void main() {
             feed: FeedState.live,
             reverse: ReverseStatus.engaged))));
     expect(find.text('REVERSE'), findsOneWidget);
-    expect(selected(tester, 'camera-rear'), isTrue);
   });
 
   testWidgets('without camera-manager the dashboard claims no camera', (tester) async {
@@ -247,13 +224,4 @@ void main() {
       }
     });
   }
-
-  testWidgets('camera buttons are at least 60×60', (tester) async {
-    await Harness.start(tester, cameras: FakeCameras(up(rearLive)));
-    for (final key in ['camera-front', 'camera-left', 'camera-rear', 'camera-right', 'camera-close']) {
-      final size = tester.getSize(find.byKey(ValueKey(key)));
-      expect(size.width, greaterThanOrEqualTo(kMinTouch), reason: key);
-      expect(size.height, greaterThanOrEqualTo(kMinTouch), reason: key);
-    }
-  });
 }

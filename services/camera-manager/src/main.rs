@@ -132,6 +132,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ));
     }
 
+    if cfg.tap_close {
+        tokio::spawn(camera_manager::touch::run(
+            cfg.sysfs.clone(),
+            watches.view.clone(),
+            cmd_tx.clone(),
+        ));
+    }
+
     let stop_cmds = cmd_tx.clone();
     let router = Server::builder().add_service(CameraServiceServer::new(
         Api::new(cmd_tx, watches).with_settings(settings_ctx),

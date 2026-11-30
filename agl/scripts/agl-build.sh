@@ -135,6 +135,10 @@ ftp://.*/.*   https://download.automotivelinux.org/AGL/mirror/ \\
 http://.*/.*  https://download.automotivelinux.org/AGL/mirror/ \\
 https://.*/.* https://download.automotivelinux.org/AGL/mirror/ \\
 "
+# FFmpeg's H.264 decoder for the cameras (avdec_h264; meta-f250's
+# agl-f250-base.inc). Both recipes carry LICENSE_FLAGS "commercial" (codec
+# patents); accepted for these two only, as meta-agl-ic-container does.
+LICENSE_FLAGS_ACCEPTED += "commercial_gstreamer1.0-libav commercial_ffmpeg"
 EOF
   if [[ "$F250_LAYER" == 1 ]]; then
     f250_layer

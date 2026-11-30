@@ -33,6 +33,8 @@ IMAGE_INSTALL += " \
     gstreamer1.0-plugins-bad-waylandsink \
     gstreamer1.0-plugins-good-matroska \
     gstreamer1.0-plugins-good-multifile \
+    gstreamer1.0-plugins-bad-videoparsersbad \
+    gstreamer1.0-libav \
     gpsd \
     gpsd-conf \
     gpsd-udev \
@@ -113,6 +115,14 @@ IMAGE_INSTALL += " \
 # splitmuxsink (multifile), from gst-plugins-good. matroska pulls
 # libgstriff-1.0-0 and libgstpbutils-1.0-0. Names from the build's
 # deploy/rpm; [BENCH] 2026-11-10 installed by hand on 6114c52, recording.
+#
+# H.264 cameras (ADR-0027 amendment, 2026-11-29): h264parse
+# (gst-plugins-bad's videoparsersbad), which the recording branch needs for
+# a camera that sends H.264, and avdec_h264 (gstreamer1.0-libav, FFmpeg's
+# decoder) for showing it: the Pi 5 has no hardware H.264 decoder. Both
+# recipes carry LICENSE_FLAGS "commercial" (codec patents), which
+# agl-build.sh accepts for these two recipes only, as AGL's own
+# meta-agl-ic-container does.
 
 # root's SSH key, from the build host (agl-build.sh puts the file's path in
 # site.conf). Root logs in with it; the release image has no other way in

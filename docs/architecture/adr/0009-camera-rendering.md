@@ -126,3 +126,34 @@ photos of five, 70–110 ms; all five under about 155 ms; the webcam's long
 auto exposure in a dim room blurs the rest), measured with
 `tools/dev/latency-clock.html` (bench-log 2026-11-09, "glass-to-glass
 latency").
+
+## Amendment: full width, tap to close (2026-11-29)
+
+Owner, 2026-11-29: "full width, but be able to close it by touching
+anywhere on the screen", for the biggest picture with all of it shown.
+
+- The activation area is x 0, y 44, 800×435 (`agl/flutter/config.toml`):
+  the whole screen below the status bar, still one row short of the bottom.
+  Camera mode has no buttons; the status bar (camera and recording chips,
+  or the alert bar) stays above the picture.
+- The picture is never cropped: `waylandsink` keeps the aspect ratio
+  (`force-aspect-ratio`, default on in GStreamer 1.28.5) and adds bars. A
+  16:9 camera shows at 773×435, against 580×326 in the old 580×435 area.
+- Touches on the camera window go to camera-manager, as above, and
+  `waylandsink` binds no seat, so they reach nobody. camera-manager reads
+  the touchscreen's event device itself (`services/camera-manager/src/touch.rs`,
+  read-only, never grabbed): while a camera is on screen, a tap closes it
+  with the switch's press. A touch that went down before the camera showed
+  (the tap that opened it) doesn't close it. The dashboard's area under the
+  window closes it too when there is no picture over it (starting,
+  unavailable). `CAMERA_TAP_CLOSE=0` turns camera-manager's part off.
+- What went with the buttons: changing cameras from the screen in camera
+  mode (the switch still does), Save clip in camera mode (the Cameras screen
+  keeps it), and the call's controls in camera mode (a tap closes the camera;
+  the call bar and the knob's buttons answer).
+- Status: `[BENCH]` 2026-11-29 ([bench-log](../../hardware/bench-log.md)):
+  agl-compositor honours the area at x 0; both 16:9 cameras show whole at
+  773×435; camera-manager reads the panel (`ft5x06`) through its sandbox;
+  a tap on the picture closes it and the tap on the Cameras screen's
+  button that opens a camera doesn't. Taps came from a uinput virtual
+  touchscreen, not a finger on the panel.

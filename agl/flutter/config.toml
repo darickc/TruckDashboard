@@ -12,20 +12,23 @@ height = 480
 fullscreen = true
 
 # Where agl-compositor puts every other app's window: camera-manager's camera
-# windows (ADR-0009). Right of the camera buttons (x 0-220) and below the
-# status bar (y 0-44), which an alert takes over while a camera shows, so
-# alerts stay visible: x = kCameraControlsWidth, y = kStatusBarHeight, the
-# rest of the 800x480 screen less one row (apps/infotainment/lib/ui/theme.dart;
-# make agl-test checks they agree). A 4:3 picture fills it at 580x435. Owner,
-# 2026-11-10: a bigger picture (until then y 96, 800x320, 427x320 for 4:3).
+# windows (ADR-0009). Full width (owner, 2026-11-29: the biggest picture,
+# all of it; a tap anywhere closes it) and below the status bar (y 0-44),
+# which an alert takes over while a camera shows, so alerts stay visible:
+# y = kStatusBarHeight, the rest of the 800x480 screen less one row
+# (apps/infotainment/lib/ui/theme.dart; make agl-test checks they agree).
+# waylandsink keeps the picture's aspect ratio: a 16:9 picture shows whole
+# at 773x435, with bars at the sides. Until 2026-11-29 the area was right of
+# a 220 px button column (x 220, 580x435); until 2026-11-10, y 96, 800x320.
 #
 # One row short of the bottom on purpose: agl-compositor 0.0.24 ignored an
 # area whose bottom edge was the screen's (y 44 + height 436 = 480; also
 # 0/44/800/436) and showed the camera full-screen over the status bar and
 # the buttons. Height 435 is honoured; a right edge at the screen's (x 220 +
-# width 580 = 800) is too. Why: not looked into. [BENCH] 2026-11-10.
+# width 580 = 800) is too. Why: not looked into. [BENCH] 2026-11-10. x 0
+# with width 800: UNVERIFIED until the bench.
 [window_activation_area]
-x = 220
+x = 0
 y = 44
-width = 580
+width = 800
 height = 435

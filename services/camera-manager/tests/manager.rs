@@ -87,6 +87,7 @@ fn settings(dir: &Path, cameras: &[(Camera, &str)]) -> Settings {
             .map(|(c, d)| (*c, (*d).to_string()))
             .collect(),
         caps: "image/jpeg ! jpegdec".into(),
+        camera_caps: Vec::new(),
         sink: "fakesink".into(),
         gst_launch: dir.join("gst-launch").display().to_string(),
         frame_timeout: Duration::from_millis(250),

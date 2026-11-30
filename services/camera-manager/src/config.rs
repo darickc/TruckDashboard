@@ -42,9 +42,17 @@ pub struct Config {
     #[arg(long = "camera", value_name = "NAME=DEVICE", value_parser = parse_camera)]
     pub cameras: Vec<(Camera, String)>,
 
-    /// Caps and decoder after v4l2src.
+    /// Caps and decoder after v4l2src, for every camera without its own
+    /// --camera-caps.
     #[arg(long, default_value = DEFAULT_CAPS)]
     pub caps: String,
+
+    /// One camera's caps and decoder, in place of --caps, e.g.
+    /// front=video/x-h264,width=1920,height=1080,framerate=30/1 ! h264parse ! avdec_h264
+    /// (a camera that sends H.264) beside rear=image/jpeg,... ! jpegdec.
+    /// Repeat for each camera; the last for a name wins.
+    #[arg(long = "camera-caps", value_name = "NAME=CAPS", value_parser = parse_camera_caps)]
+    pub camera_caps: Vec<(Camera, String)>,
 
     /// The video sink: the window the compositor places in the dashboard's
     /// activation area.
@@ -125,6 +133,17 @@ pub struct Config {
     #[arg(long)]
     pub auto_reverse: bool,
 
+    /// Tap to close: while a camera is on screen, a tap anywhere on the
+    /// touchscreen closes it (owner, 2026-11-29). camera-manager reads the
+    /// touchscreen's event device itself (group input), since the camera's
+    /// window takes no input.
+    #[arg(long)]
+    pub tap_close: bool,
+
+    /// Where sysfs is, for finding the touchscreen (tests).
+    #[arg(long, default_value = "/sys")]
+    pub sysfs: PathBuf,
+
     /// vehicle-gateway's API, for --auto-reverse: unix:PATH or tcp:HOST:PORT.
     #[arg(long, default_value = "unix:/run/f250/vehicle.sock")]
     pub gateway: String,
@@ -200,6 +219,7 @@ impl Config {
             recording: None,
             cameras: self.cameras.clone(),
             caps: self.caps.clone(),
+            camera_caps: self.camera_caps.clone(),
             sink: self.sink.clone(),
             gst_launch: self.gst_launch.clone(),
             frame_timeout: Duration::from_millis(self.frame_timeout_ms),
@@ -221,7 +241,9 @@ impl Config {
 #[derive(Debug, Clone)]
 pub struct Settings {
     pub cameras: Vec<(Camera, String)>,
+    /// Every camera's caps unless it has its own in `camera_caps`.
     pub caps: String,
+    pub camera_caps: Vec<(Camera, String)>,
     pub sink: String,
     pub gst_launch: String,
     pub frame_timeout: Duration,
@@ -255,6 +277,15 @@ impl Settings {
             .find(|(c, _)| *c == camera)
             .map(|(_, d)| d.as_str())
     }
+
+    /// `camera`'s caps: its own --camera-caps (the last one), else --caps.
+    pub fn caps_for(&self, camera: Camera) -> &str {
+        self.camera_caps
+            .iter()
+            .rev()
+            .find(|(c, _)| *c == camera)
+            .map_or(self.caps.as_str(), |(_, k)| k.as_str())
+    }
 }
 
 pub fn camera_name(c: Camera) -> &'static str {
@@ -286,11 +317,19 @@ fn parse_record(s: &str) -> Result<RecordCameras, String> {
     Ok(RecordCameras(out))
 }
 
-fn parse_camera(s: &str) -> Result<(Camera, String), String> {
-    let (name, device) = s
+fn parse_camera_caps(s: &str) -> Result<(Camera, String), String> {
+    let (name, caps) = s
         .split_once('=')
-        .ok_or_else(|| format!("expected NAME=DEVICE, got {s:?}"))?;
-    let camera = match name {
+        .ok_or_else(|| format!("expected NAME=CAPS, got {s:?}"))?;
+    let camera = camera_named(name)?;
+    if caps.trim().is_empty() {
+        return Err(format!("no caps for {name}"));
+    }
+    Ok((camera, caps.trim().to_string()))
+}
+
+fn camera_named(name: &str) -> Result<Camera, String> {
+    Ok(match name {
         "left" => Camera::Left,
         "right" => Camera::Right,
         "rear" => Camera::Rear,
@@ -300,7 +339,14 @@ fn parse_camera(s: &str) -> Result<(Camera, String), String> {
                 "unknown camera {name:?}: use front, left, right or rear"
             ));
         }
-    };
+    })
+}
+
+fn parse_camera(s: &str) -> Result<(Camera, String), String> {
+    let (name, device) = s
+        .split_once('=')
+        .ok_or_else(|| format!("expected NAME=DEVICE, got {s:?}"))?;
+    let camera = camera_named(name)?;
     if device.is_empty() {
         return Err(format!("no device for {name}"));
     }
@@ -465,5 +511,34 @@ mod tests {
         assert_eq!(p.rev_hold, Duration::from_millis(3000));
         assert_eq!(p.rev_stale, camera_policy::Config::default().rev_stale);
         assert_eq!(p.manual_max_speed_kph, None);
+    }
+
+    #[test]
+    fn a_camera_s_own_caps_win_over_the_shared_ones() {
+        let c = Config::try_parse_from([
+            "camera-manager",
+            "--caps",
+            "image/jpeg,width=1920,height=1080,framerate=30/1 ! jpegdec",
+            "--camera-caps",
+            "front=video/x-h264,width=1280 ! h264parse ! avdec_h264",
+            "--camera-caps",
+            "front=video/x-h264,width=1920,height=1080,framerate=30/1 ! h264parse ! avdec_h264",
+        ])
+        .expect("parses");
+        let s = c.settings();
+        assert_eq!(
+            s.caps_for(Camera::Front),
+            "video/x-h264,width=1920,height=1080,framerate=30/1 ! h264parse ! avdec_h264",
+            "the last one wins"
+        );
+        assert_eq!(
+            s.caps_for(Camera::Rear),
+            "image/jpeg,width=1920,height=1080,framerate=30/1 ! jpegdec"
+        );
+        assert!(
+            Config::try_parse_from(["camera-manager", "--camera-caps", "back=image/jpeg"]).is_err()
+        );
+        assert!(Config::try_parse_from(["camera-manager", "--camera-caps", "rear="]).is_err());
+        assert!(Config::try_parse_from(["camera-manager", "--camera-caps", "rear"]).is_err());
     }
 }
