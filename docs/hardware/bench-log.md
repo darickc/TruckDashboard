@@ -4073,7 +4073,11 @@ installed with `rpm -i` after `rpm -i --test`: `gstreamer1.0-libav`,
 `libavcodec62`, `libavformat62`, `libavfilter11`, `libavutil60`,
 `libswresample6`, `libswscale9` and `libtheora` (which `libavcodec62`
 needs). `h264parse` and `avdec_h264` then load. The image recipe has them
-from now on; not yet in a built image.
+from now on: `make agl-build` on 47eeb90 (3 min, all from sstate) put the
+same packages in both images, `build/agl/agl-f250-22.0.1-47eeb90.wic` and
+`agl-f250-release-22.0.1-47eeb90.wic` (their manifests list
+`gstreamer1.0-libav` and `videoparsersbad` 1.28.5 and FFmpeg 8.0.3's
+libraries). Neither image is flashed yet.
 
 **Settings** (`/etc/default/f250`, backup `f250.pre-h264-20261129`;
 per-camera caps are new in camera-manager, `--camera-caps`):
