@@ -4170,3 +4170,52 @@ Linux" is the previous boot's last journal entry to this kernel's start
   (`ConditionFileIsExecutable=/usr/bin/psplash`): the image's `psplash`
   package has only `psplash-systemd` and `psplash-write`, so the screen
   stays dark until the compositor.
+
+## 2026-11-29 — `quiet`, no U-Boot, the splash and the voice on demand, from the 4963644 build [BENCH]
+
+ADR-0053 on the same AGL card. `make agl-build` on `4963644` (3 min). The
+built image's boot partition, mounted read-only in the VM, has
+`kernel_2712.img` byte-identical to `Image` (Linux 6.18.33-v8-16k, the same
+build as on the card) and no `u-boot.bin`, `boot.scr` or separate `Image`.
+Its `cmdline.txt` ends in `quiet logo.nologo vt.global_cursor_default=0`,
+its `config.txt` is identical to the card's, and its manifest has
+`psplash-f250` and no `psplash-portrait-config`. The card wasn't reflashed.
+These went on by hand:
+
+- `/boot`: `kernel_2712.img` and `cmdline.txt` from the build. Backups:
+  `/var/lib/f250-boot-backup-20261129.tar` (the whole partition),
+  `/boot/kernel_2712.img.u-boot`, `/boot/cmdline.txt.pre-4963644`. `Image`
+  and `boot.scr` are still on the card, unused.
+- `f250-services` 4963644 (`rpm -U`; it installs only under `/opt/f250`) and
+  `psplash-f250` (`/usr/bin/psplash` → `psplash-f250` through
+  update-alternatives); `psplash-portrait-config` removed.
+- From the repository: `f250-tts.path`, `f250-tts.service`,
+  `f250-audio-manager.service` and `audio-start`. The old ones are in
+  `/var/lib/f250-units-backup-20261129/`. `/etc/default/f250` is unchanged.
+
+| Boot (reboots) | Before Linux | Units start | Compositor ready | Dashboard |
+|---|---|---|---|---|
+| Before `quiet` (from the entry above) | 9.4 s | 4.5–4.6 s | 11.8–12.0 s | 13.3 s |
+| 4963644: `quiet`, no U-Boot | 9.0 / 8.3 s | 2.1 / 2.1 s | 6.9 / 6.8 s | 8.6 / 9.6 s |
+
+- **No U-Boot works.** `systemd-analyze`: 0.82 s kernel + 6.8–7.1 s
+  userspace. `chosen/bootloader/tryboot` 0, so it was a normal boot from
+  `config.txt`. Compared with `quiet` alone, the gain is inside the
+  variation of two boots: the dashboard at 8.6–9.6 s against 8.8–9.9 s.
+- **The splash runs.** `psplash-start@fb0.service` started at 2.8–3.3 s
+  ("warning: FBIOPUT_VSCREENINFO failed, double buffering disabled"), and
+  psplash-systemd quit it at 7.7–8.7 s, when systemd reached its target.
+  No crash on these two boots. AGL's "crash on first boot" can only show
+  on a freshly flashed card. psplash run by hand (`-n`, no VT switch) and
+  `/dev/fb0` read back gave the 800×480 image, unrotated. **Not seen on the
+  panel yet:** the owner hasn't watched a boot.
+- **The voice waits for a destination.** After boot, `f250-tts.service` was
+  inactive, `f250-tts.path` active, and `/run/f250-tts` absent. A
+  `SetDestination` through navigation's socket at 49.04 s, in order:
+  navigation "asked audio-manager to get ready", audio-manager "voice
+  wanted" and "woken (/run/f250-audio/voice-wanted)", systemd "Started F-250
+  voice" at 49.05 s, then "Piper 1.8.0 … loaded in 2260 ms" at 51.37 s. The
+  route was then cleared and its entry in the recent destinations deleted.
+  No prompt was spoken in this test; that path is unchanged.
+- Used memory after boot: 500 MB, without the voice (it holds about 107 MB
+  once loaded).

@@ -134,3 +134,17 @@ Flashed on the bench Pi the same day (image 58beac2, bench-log): `f250-tts`
 loads the voice in 4.0 s at boot (read cold from the SD card), and the first
 prompts through audio-manager took 1050 and 915 ms; the owner heard the same
 voice.
+
+## Amendment, 2026-11-29: loaded on demand `[BENCH]`
+
+Decision 2 changes ([ADR-0053](0053-boot-time.md) decision 4): `f250-tts`
+is no longer started with audio-manager. At boot it read the voice (about
+100 MB) from the SD card while the dashboard started, and only spoken
+directions use it. `f250-tts.path` starts it when
+`/run/f250-audio/voice-wanted` appears. audio-manager creates that file on
+`PrepareVoice` (new in `f250.audio.v1`), which navigation calls once a
+destination is set and the voice isn't muted, and before any prompt
+(`--voice-wake`, passed by `audio-start`). The unit has `RemainAfterExit=yes`,
+so a voice that is off isn't started again and again while the file is
+there. A prompt said while Piper loads uses Flite (decision 3). On the bench
+Pi, Piper was loaded 2.3 s after a destination was set.

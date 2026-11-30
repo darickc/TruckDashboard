@@ -379,11 +379,13 @@ The database already on the card (`/var/lib/f250/telemetry.sqlite`) stays
 there; it isn't moved. `DATA_DRIVE=0` and the setup script remove the fstab
 entry again (the drive stays mounted until a reboot).
 
-**Booting from NVMe isn't possible with this image.** It boots through U-Boot,
-and its boot script loads the kernel from the SD card's first partition
-(`fatload mmc 0:1`). `cmdline.txt` also names the card (`root=/dev/mmcblk0p2`).
-It would need our own image (5.4) and a U-Boot that drives the Pi 5's PCIe,
-which is unconfirmed
+**Booting from NVMe isn't set up.** AGL's own image boots through U-Boot,
+whose boot script loads the kernel from the SD card (`fatload mmc 0:1`).
+Our images since `4963644` boot without U-Boot (ADR-0053): the Pi's firmware
+loads the kernel itself, as it can from an NVMe. What is still missing is a
+root partition on the NVMe (it holds one data partition), a `cmdline.txt`
+that names it (today `root=/dev/mmcblk0p2`), and an EEPROM boot order that
+tries the NVMe first. Repartitioning the drive is the owner's decision
 ([matrix](../hardware/compatibility-matrix.md#nvme-on-the-pi-5-agl-2201)).
 
 ## 6. Fallback: is it the hardware or AGL?
