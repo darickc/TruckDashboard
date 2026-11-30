@@ -30,9 +30,9 @@
 # Spoken directions (ADR-0048): speak-prompt asks f250-tts.service for
 # Piper's WAV on /run/f250-tts/tts.sock, else uses Flite. Piper isn't loaded
 # at boot: f250-tts.path, started with this unit, starts it when
-# audio-manager creates /run/f250-audio/voice-wanted (navigation's
-# PrepareVoice once a destination is set, or a first prompt; ADR-0048
-# amendment).
+# audio-manager creates /run/f250-audio/voice-wanted (PrepareVoice: the
+# dashboard's when its Navigation screen is first shown, navigation's once a
+# destination is set; or a first prompt; ADR-0053).
 #
 # Calls (ADR-0045): the phone gets the call microphone through
 # f250-echo-cancel.service's WebRTC canceller (its source f250.call-aec),

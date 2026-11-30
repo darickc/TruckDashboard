@@ -142,8 +142,9 @@ is no longer started with audio-manager. At boot it read the voice (about
 100 MB) from the SD card while the dashboard started, and only spoken
 directions use it. `f250-tts.path` starts it when
 `/run/f250-audio/voice-wanted` appears. audio-manager creates that file on
-`PrepareVoice` (new in `f250.audio.v1`), which navigation calls once a
-destination is set and the voice isn't muted, and before any prompt
+`PrepareVoice` (new in `f250.audio.v1`), which the dashboard calls the
+first time its Navigation screen is shown and navigation once a destination
+is set, both only while the voice isn't muted, and before any prompt
 (`--voice-wake`, passed by `audio-start`). The unit has `RemainAfterExit=yes`,
 so a voice that is off isn't started again and again while the file is
 there. A prompt said while Piper loads uses Flite (decision 3). On the bench

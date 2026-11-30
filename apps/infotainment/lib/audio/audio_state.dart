@@ -578,6 +578,12 @@ abstract class AudioSource {
 
   /// Reads them from the phone again; [AudioReport.phonebook] follows.
   Future<CommandResult> refreshPhonebook();
+
+  /// Asks audio-manager to load the spoken-directions voice now, so it is
+  /// ready before the first prompt (`PrepareVoice`, ADR-0053): the
+  /// Navigation screen does when it is first shown. Never throws; once
+  /// audio-manager has answered, later calls do nothing.
+  Future<void> prepareVoice();
 }
 
 /// A phone, a playlist and a pairing window that don't exist, for the
@@ -788,6 +794,12 @@ class SimulatedAudioSource implements AudioSource {
     _publish();
     return const CommandResult(ok: true, detail: 'Reading the phone\'s contacts…');
   }
+
+  /// How many times the voice was asked for (there is no voice to load).
+  int voicePrepares = 0;
+
+  @override
+  Future<void> prepareVoice() async => voicePrepares++;
 
   /// The contact [number] belongs to, as audio-manager names a call the
   /// phone gives no name for (phonebook::name_for): the same digits, or one

@@ -554,6 +554,7 @@ TP=agl/rootfs/etc/systemd/system/f250-tts.path
 # and again while the file is there.
 check "tts on demand: the path unit watches audio-manager's wake file" "grep -qx 'PathExists=/run/f250-audio/voice-wanted' $TP && grep -qx 'Unit=f250-tts.service' $TP && ! grep -q '^\[Install\]' $TP && grep -q '^Wants=.*f250-tts.path' agl/rootfs/etc/systemd/system/f250-audio-manager.service && grep -qx 'RemainAfterExit=yes' $TU && grep -q -- '--voice-wake /run/f250-audio/voice-wanted' agl/rootfs/opt/f250/libexec/audio-start && grep -q 'RuntimeDirectory=f250-audio' agl/rootfs/etc/systemd/system/f250-audio-manager.service"
 check "tts on demand: navigation asks for the voice, audio-manager answers" "grep -q 'rpc PrepareVoice' shared/proto/f250/audio/v1/audio.proto && grep -q 'fn prepare_voice' services/audio-manager/src/server.rs && grep -q 'prepare_voice(pb::PrepareVoiceRequest' services/navigation/src/audio_speaker.rs"
+check "tts on demand: the dashboard asks for the voice when Navigation is first shown" "grep -q 'prepareVoice(pb.PrepareVoiceRequest' apps/infotainment/lib/audio/grpc_audio_source.dart && grep -q 'prepareVoice()' apps/infotainment/lib/ui/screens/navigation_screen.dart"
 for line in 'NoNewPrivileges=yes' 'ProtectSystem=strict' 'PrivateNetwork=yes' 'PrivateDevices=yes' 'MemoryDenyWriteExecute=yes' 'RestrictAddressFamilies=AF_UNIX' 'CapabilityBoundingSet='; do
   check "tts unit: $line" "grep -qxF '$line' $TU"
 done

@@ -27,8 +27,9 @@
 #                       that says its argument; "none": prompts are refused.
 #                       Default /opt/f250/libexec/speak-prompt (Piper, else
 #                       Flite), with /run/f250-audio/voice-wanted as its wake
-#                       file: f250-tts.path loads Piper once a destination is
-#                       set or a prompt comes, not at boot (ADR-0048 amendment).
+#                       file: f250-tts.path loads Piper once the Navigation
+#                       screen is shown, a destination is set or a prompt
+#                       comes, not at boot (ADR-0053).
 #   AUDIO_PROMPT_HOLD_MS  the music resumes this long after the last prompt.
 #                       Default 1000, an example (owner, 2026-11-12).
 #   AUDIO_RECONNECT_EVERY_S, AUDIO_RECONNECT_FOR_S

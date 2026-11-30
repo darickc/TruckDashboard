@@ -189,6 +189,15 @@ class RouteView {
 
   RouteState? get state => guidance?.state;
 
+  /// Spoken directions are on, as navigation says over a live link: the
+  /// voice is worth loading (ADR-0053). False while that isn't known (no
+  /// guidance yet, the link down, a navigation that doesn't report its
+  /// voice) and while muted.
+  bool get voiceWanted {
+    final v = guidance?.voice;
+    return link == RouteLink.connected && v != null && !v.muted;
+  }
+
   RouteView copyWith({
     RouteLink? link,
     Guidance? guidance,

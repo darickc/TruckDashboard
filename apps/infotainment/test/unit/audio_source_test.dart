@@ -1,5 +1,6 @@
 import 'package:f250_infotainment/audio/audio_state.dart';
 import 'package:f250_infotainment/audio/grpc_audio_source.dart';
+import 'package:f250_infotainment/data/gateway_connection.dart';
 import 'package:f250_infotainment/gen/f250/audio/v1/audio.pb.dart' as pb;
 import 'package:f250_infotainment/gen/f250/audio/v1/audio.pbenum.dart' as pbe;
 import 'package:fixnum/fixnum.dart';
@@ -176,5 +177,11 @@ void main() {
       expect((c.available, c.call), (false, null));
       expect(c.detail, startsWith('Calls stay on the phone'));
     });
+  });
+
+  test('prepareVoice before audio-manager is connected never throws', () async {
+    final src = GrpcAudioSource(endpoint: const UnixEndpoint('/nonexistent/f250-audio.sock'));
+    await src.prepareVoice();
+    await src.prepareVoice();
   });
 }

@@ -66,6 +66,9 @@ class FakeAudio implements AudioSource {
 
   @override
   Future<CommandResult> refreshPhonebook() async => const CommandResult(ok: true);
+
+  @override
+  Future<void> prepareVoice() async => calls.add('prepare voice');
   final _status = ValueNotifier(const AudioStatus(link: AudioLink.connecting));
 
   set value(AudioStatus s) => _status.value = s;

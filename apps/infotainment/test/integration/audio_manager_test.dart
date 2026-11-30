@@ -133,4 +133,37 @@ void main() {
     expect((await src.hangUp(r()!.call!.id)).ok, isTrue);
     await _until(() => r()?.call == null);
   }, skip: skip, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('PrepareVoice creates the wake file that starts the natural voice (ADR-0053)', () async {
+    final dir = Directory.systemTemp.createTempSync('f250-audioit');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final sock = '${dir.path}/a.sock';
+    final wake = File('${dir.path}/voice-wanted');
+    final am = await Process.start(_bin.path, [
+      '--listen', 'unix:$sock',
+      '--simulate',
+      '--settings-file', '${dir.path}/speakers.json',
+      // Never run here: only prompts run it.
+      '--voice-command', 'true',
+      '--voice-wake', wake.path,
+    ]);
+    addTearDown(() => am.kill());
+    am.stdout.listen((_) {});
+    am.stderr.listen((_) {});
+    await _until(() => File(sock).existsSync());
+
+    final src = GrpcAudioSource(endpoint: UnixEndpoint(sock), retryDelay: const Duration(milliseconds: 200))
+      ..start();
+    addTearDown(src.stop);
+    await _until(() => src.status.value.report != null);
+    expect(wake.existsSync(), isFalse);
+
+    await src.prepareVoice();
+    expect(wake.existsSync(), isTrue);
+
+    // Answered: the source doesn't ask again (the file stays as it was).
+    wake.deleteSync();
+    await src.prepareVoice();
+    expect(wake.existsSync(), isFalse);
+  }, skip: skip);
 }

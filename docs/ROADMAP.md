@@ -282,7 +282,7 @@ off the external hard disk on 2026-11-07; ADR-0004 amendment); it built AGL 22.0
       Settings → Speakers. A2DP sink only (`60-f250-bluetooth.conf`). Spoken directions (owner: pause, not duck): `Speak`/`StopSpeaking` say a
       prompt as role Speech-High (corks the music), pause the phone over AVRCP and resume it 1 s after the last
       prompt, only if audio-manager paused it. The voice is Piper's ljspeech, kept loaded by `f250-tts.service`
-      (`services/tts`, ADR-0048; loaded on demand once a destination is set since ADR-0053, `[BENCH]` 2026-11-29), with Flite as the fallback: `[BENCH]` 2026-11-15, about 0.8 s a prompt, Piper
+      (`services/tts`, ADR-0048; loaded on demand when the Navigation screen is first shown or a destination is set since ADR-0053, `[BENCH]` 2026-11-29), with Flite as the fallback: `[BENCH]` 2026-11-15, about 0.8 s a prompt, Piper
       installed on the bench Pi first by hand, then from meta-f250's `recipes-multimedia/piper` (Piper with prebuilt
       onnxruntime 1.22.0, espeak-ng at Piper's pin with native-built data, the ljspeech voice; ADR-0048 amendment). Packaged: `f250-audio-manager.service` (f250 + pipewire, sandboxed, real-time
       allowed), `audio-start` with `AUDIO_*`, PipeWire and AGL's WirePlumber config in the images; `make agl-test`. Tests:

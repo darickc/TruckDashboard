@@ -212,4 +212,13 @@ void main() {
     expect(formatDuration(3900), '1 h 05 min');
     expect(formatDuration(36000), '10 h 00 min');
   });
+
+  test('voiceWanted: directions on, over a live link', () {
+    Guidance g({VoiceState? voice}) => Guidance(state: RouteState.idle, receivedAt: Duration.zero, voice: voice);
+    expect(RouteView(link: RouteLink.connected, guidance: g(voice: const VoiceState())).voiceWanted, isTrue);
+    expect(RouteView(link: RouteLink.connected, guidance: g(voice: const VoiceState(muted: true))).voiceWanted, isFalse);
+    expect(RouteView(link: RouteLink.connected, guidance: g()).voiceWanted, isFalse);
+    expect(RouteView(link: RouteLink.lost, guidance: g(voice: const VoiceState())).voiceWanted, isFalse);
+    expect(const RouteView(link: RouteLink.connecting).voiceWanted, isFalse);
+  });
 }

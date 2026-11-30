@@ -1,8 +1,9 @@
 # Starts the spoken directions' voice (f250-tts.service, ADR-0048) when it is
 # wanted, not at boot (ADR-0048 amendment, 2026-11-29): audio-manager creates
-# /run/f250-audio/voice-wanted when navigation has a destination
-# (f250.audio.v1 PrepareVoice) or a prompt comes. Piper then loads while the
-# route is worked out; a prompt said before it is ready uses Flite.
+# /run/f250-audio/voice-wanted when the dashboard's Navigation screen is
+# first shown or navigation has a destination (f250.audio.v1 PrepareVoice;
+# ADR-0053), or a prompt comes. Piper then loads while a destination is
+# chosen; a prompt said before it is ready uses Flite.
 #
 # Started with f250-audio-manager.service (its Wants=), so no [Install].
 # The file goes when audio-manager stops (its RuntimeDirectory); the voice

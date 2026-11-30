@@ -68,9 +68,10 @@ service AudioService {
   rpc Speak(SpeakRequest) returns (SpeakResponse);
   // Stops the prompt being said, if any (muted, or the route ended).
   rpc StopSpeaking(StopSpeakingRequest) returns (StopSpeakingResponse);
-  // Gets the voice ready before the first prompt (a destination was set):
-  // the natural voice takes a few seconds to load and isn't loaded at boot
-  // (ADR-0048 amendment). Returns at once. A prompt said before it is ready
+  // Gets the voice ready before the first prompt (the dashboard's Navigation
+  // screen was first shown, or a destination was set): the natural voice
+  // takes a few seconds to load and isn't loaded at boot (ADR-0053). Returns
+  // at once; asking again does nothing. A prompt said before it is ready
   // uses the fallback voice.
   rpc PrepareVoice(PrepareVoiceRequest) returns (PrepareVoiceResponse);
   // The picture of the track now playing (NowPlaying.cover_art_id), as the
@@ -477,7 +478,7 @@ message SetSpeakerSettingsResponse {
 message SpeakRequest {
   // At most 500 characters; control characters are dropped.
   string text = 1;
-  // Who asked ("navigation"), for the log.
+  // Who asked ("navigation", "dashboard"), for the log.
   string source = 2;
 }
 

@@ -149,9 +149,10 @@ class AudioServiceClient extends $grpc.Client {
     return $createUnaryCall(_$stopSpeaking, request, options: options);
   }
 
-  /// Gets the voice ready before the first prompt (a destination was set):
-  /// the natural voice takes a few seconds to load and isn't loaded at boot
-  /// (ADR-0048 amendment). Returns at once. A prompt said before it is ready
+  /// Gets the voice ready before the first prompt (the dashboard's Navigation
+  /// screen was first shown, or a destination was set): the natural voice
+  /// takes a few seconds to load and isn't loaded at boot (ADR-0053). Returns
+  /// at once; asking again does nothing. A prompt said before it is ready
   /// uses the fallback voice.
   $grpc.ResponseFuture<$0.PrepareVoiceResponse> prepareVoice(
     $0.PrepareVoiceRequest request, {

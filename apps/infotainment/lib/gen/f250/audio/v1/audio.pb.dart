@@ -2915,7 +2915,7 @@ class SpeakRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearText() => $_clearField(1);
 
-  /// Who asked ("navigation"), for the log.
+  /// Who asked ("navigation", "dashboard"), for the log.
   @$pb.TagNumber(2)
   $core.String get source => $_getSZ(1);
   @$pb.TagNumber(2)

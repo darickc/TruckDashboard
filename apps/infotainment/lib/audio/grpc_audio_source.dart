@@ -244,6 +244,40 @@ class GrpcAudioSource implements AudioSource {
     return CommandResult(ok: r.accepted, detail: r.detail);
   }
 
+  /// audio-manager has answered a PrepareVoice; a call in flight.
+  bool _voicePrepared = false;
+  Future<void>? _preparing;
+
+  @override
+  Future<void> prepareVoice() {
+    if (_voicePrepared) return Future.value();
+    final inFlight = _preparing;
+    if (inFlight != null) return inFlight;
+    final f = _prepareVoice();
+    // Set after the call has started: a failure before its first await has
+    // already run the body.
+    _preparing = f;
+    return f.whenComplete(() {
+      if (identical(_preparing, f)) _preparing = null;
+    });
+  }
+
+  Future<void> _prepareVoice() async {
+    try {
+      await _need().prepareVoice(pb.PrepareVoiceRequest(source: 'dashboard'), options: _opts);
+      _voicePrepared = true;
+    } on GrpcError catch (e) {
+      // An audio-manager from before PrepareVoice loads the voice at boot.
+      if (e.code == StatusCode.unimplemented) {
+        _voicePrepared = true;
+      } else {
+        debugPrint('[audio] PrepareVoice failed: ${e.message ?? e.codeName}');
+      }
+    } on StateError catch (e) {
+      debugPrint('[audio] PrepareVoice: ${e.message}');
+    }
+  }
+
   @override
   Future<PhonebookData> phonebook() async =>
       phonebookFromPb(await _need().getPhonebook(pb.GetPhonebookRequest(), options: _opts));

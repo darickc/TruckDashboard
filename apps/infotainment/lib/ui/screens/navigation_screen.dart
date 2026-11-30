@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:vector_map_tiles/vector_map_tiles.dart';
 
+import '../../audio/audio_state.dart';
 import '../../nav/data_licences.dart';
 import '../../nav/map_cache.dart';
 import '../../nav/map_update.dart';
@@ -128,14 +129,27 @@ class _NavigationScreenState extends State<NavigationScreen> {
   bool _placesOpen = false;
   PlaceDraft? _editing;
 
+  /// Navigation's state, for the voice, and the voice has been asked for
+  /// while this screen is showing.
+  RouteSource? _routes;
+  AudioSource? _audio;
+  bool _voiceAsked = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final source = AppScope.of(context).position;
+    final services = AppScope.of(context);
+    final source = services.position;
     if (!identical(source, _source)) {
       _source?.status.removeListener(_onPosition);
       _source = source..status.addListener(_onPosition);
     }
+    _audio = services.audio;
+    if (!identical(services.route, _routes)) {
+      _routes?.state.removeListener(_onRoute);
+      _routes = services.route..state.addListener(_onRoute);
+    }
+    _onRoute();
     // Ages move and fixes go stale even when no message arrives.
     _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
@@ -186,11 +200,22 @@ class _NavigationScreenState extends State<NavigationScreen> {
     _tick?.cancel();
     _onlineVectorRetry?.cancel();
     _source?.status.removeListener(_onPosition);
+    _routes?.state.removeListener(_onRoute);
     _map.dispose();
     super.dispose();
   }
 
   void _onPosition() => _centre();
+
+  /// Loads the spoken-directions voice the first time this screen is shown
+  /// with directions on (ADR-0053), so it is ready before a route is chosen.
+  /// audio-manager loads it once; later screens only repeat a call it
+  /// ignores, and the dashboard's source stops asking once it has answered.
+  void _onRoute() {
+    if (_voiceAsked || !(_routes?.state.value.voiceWanted ?? false)) return;
+    _voiceAsked = true;
+    unawaited(_audio?.prepareVoice());
+  }
 
   /// The course the map is turned to (degrees clockwise from north); null
   /// until the truck has moved: north up until then.

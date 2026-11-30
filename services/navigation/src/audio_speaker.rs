@@ -1,6 +1,7 @@
 //! Prompts through services/audio-manager (ADR-0039 decision 9, ADR-0040
 //! decisions 16 and 17): `Speak` and `StopSpeaking` in `f250.audio.v1`, and
-//! `PrepareVoice` once a destination is set, which loads the natural voice
+//! `PrepareVoice` once a destination is set (the dashboard also asks when its
+//! Navigation screen is first shown), which loads the natural voice
 //! (ADR-0048 amendment).
 //! audio-manager says the prompt (Flite), pauses the phone's music while it
 //! does, and resumes it after its hold.

@@ -48,11 +48,15 @@ in seconds after the kernel started:
 4. **The voice loads on demand** (amends ADR-0048 decision 2). `f250-tts`
    isn't started at boot. `f250-tts.path`, started with audio-manager, starts
    it when `/run/f250-audio/voice-wanted` appears. audio-manager creates that
-   file on a new `f250.audio.v1` call, `PrepareVoice`, which navigation makes
-   once a destination is set (not while the voice is muted), and before any
-   prompt. The voice then loads while the route is worked out. A prompt said
-   before it is ready uses Flite, as when Piper is missing; it is never lost.
-   Once started, the voice stays loaded until shutdown.
+   file on a new `f250.audio.v1` call, `PrepareVoice`, and before any
+   prompt. The dashboard calls it the first time its Navigation screen is
+   shown (owner, 2026-11-30: "Load the text-to-speech the first time the
+   navigation page is displayed. Not just when a destination is set."), and
+   navigation once a destination is set; neither while the voice is muted
+   (as navigation reports it). The voice then loads while a destination is
+   chosen. A prompt said before it is ready uses Flite, as when Piper is
+   missing; it is never lost. Once started, the voice stays loaded until
+   shutdown.
 5. **The NVMe stays the data drive for now.** Moving the root filesystem
    there needs the drive repartitioned, the owner's decision; this ADR only
    removes U-Boot, the obstacle the docs named.
@@ -81,7 +85,11 @@ in seconds after the kernel started:
 - The image's boot partition has no `u-boot.bin`, `boot.scr` or `uboot.env`
   use; `kernel_2712.img` is Linux. A card written before this keeps U-Boot.
 - The first spoken prompt of a route can be Flite's voice if the route comes
-  back before Piper has loaded (about 1.4 s warm, 4 s cold).
+  back before Piper has loaded (about 1.4 s warm, 4 s cold): a destination
+  set from a saved place right after the screen opens, or by navigation
+  itself without the screen.
+- Opening the Navigation screen once loads the voice (about 100 MB read, and
+  its memory held) for the rest of the drive, even if no route follows.
 - AGL's warning that psplash crashes on the first boot is unexplained; the
   bench test below is the only evidence against it.
 
@@ -107,3 +115,7 @@ packages:
 - `f250-tts` wasn't started at boot. A `SetDestination` started it within
   10 ms through `PrepareVoice` and the wake file, and Piper was loaded 2.3 s
   later.
+- The dashboard's call when the Navigation screen is first shown (2026-11-30)
+  is `[SIM]` only: widget tests, and the real audio-manager creating the
+  wake file (`test/integration/audio_manager_test.dart`). Not yet on the
+  bench Pi.
