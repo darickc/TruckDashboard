@@ -19,6 +19,7 @@ import 'alert_banner.dart';
 import 'camera_mode.dart';
 import 'status_bar.dart';
 import '../widgets/call_bar.dart';
+import '../widgets/resume_route_bar.dart';
 import '../widgets/volume.dart';
 
 /// Status bar, alert banner, then the screen showing: Home's buttons, or
@@ -29,7 +30,9 @@ import '../widgets/volume.dart';
 /// screen can hide it. The volume's level shows over the bottom of the
 /// screen area for a moment after each change (ADR-0043), below the banner.
 /// A phone call shows over the top of the screen area (CallBar, ADR-0045),
-/// also below the banner: vehicle alerts stay above it. While camera-manager
+/// also below the banner: vehicle alerts stay above it. A route to resume
+/// after a restart shows over the bottom (ResumeRouteBar, ADR-0054), below
+/// the volume's level. While camera-manager
 /// shows a camera, the shell
 /// switches to camera mode (camera_mode.dart) on every screen: the camera's
 /// window covers x 220–800, y 44–480 whatever the dashboard shows, and an
@@ -125,6 +128,12 @@ class _AppShellState extends State<AppShell> {
                 },
               ),
             ),
+          ),
+          const Positioned(
+            left: kGap,
+            right: kGap,
+            bottom: kGap,
+            child: ResumeRouteBar(),
           ),
           Positioned.fill(
             child: ListenableBuilder(

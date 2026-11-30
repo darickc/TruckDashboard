@@ -286,3 +286,10 @@ directions with a current fix, dashes with the link lost and when a fix
 goes stale with the list open, Route filled and Edit not, Home's card, the
 recent count) with the existing tests; checked in the browser at 800×480
 with made-up places.
+
+## Amendment: the destination kept across a restart (2026-11-30)
+
+[ADR-0054](0054-resume-route-after-restart.md): a third file next to the
+places, `route.json`, keeps the destination being driven to, so it can be
+offered after the truck is turned off and on again. It is written and read
+the same way (atomically; an unreadable one is removed, never fatal).

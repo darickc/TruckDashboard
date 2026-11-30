@@ -1284,6 +1284,7 @@ dependencies = [
  "f250-proto",
  "f250-sd-notify",
  "hyper-util",
+ "serde",
  "serde_json",
  "tokio",
  "tokio-stream",

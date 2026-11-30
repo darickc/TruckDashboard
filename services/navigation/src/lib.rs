@@ -13,6 +13,8 @@
 //!   (6.5.3, ADR-0038), ranked from the latest position.
 //! - [`places`] keeps Home, favourites and recent destinations on the data
 //!   drive (6.5.2, ADR-0040).
+//! - [`resume`] keeps the destination across a restart and offers it
+//!   back (ADR-0054).
 //! - [`voice`] speaks the directions from Valhalla's own words, only from a
 //!   current position (6.5.2, ADR-0040).
 //! - [`server`] serves `PositionService`, `RouteService`, `SearchService`,
@@ -28,6 +30,7 @@ pub mod mapbox_search;
 pub mod mapbox_vector;
 pub mod places;
 pub mod publisher;
+pub mod resume;
 pub mod search;
 pub mod server;
 pub mod sim;

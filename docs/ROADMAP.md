@@ -467,6 +467,10 @@ off the external hard disk on 2026-11-07; ADR-0004 amendment); it built AGL 22.0
       Mac against audio-manager's simulated phone and the real Valhalla. Valhalla is asked in the voice's units, since
       its words carry distances. On the Pi `[BENCH]` 2026-11-17: a 24.5 km route in 0.2 s from the lower 48 tiles, its first two
       prompts said by Piper in 634 and 670 ms and played through `pw-play`; not listened to in that check.
+      Resume after a restart `[SIM]` ([ADR-0054](architecture/adr/0054-resume-route-after-restart.md), owner 2026-11-30):
+      navigation keeps the destination in `route.json` until it is cleared or reached, and after a restart offers it
+      (`Guidance.resume`) without routing it; the dashboard shows "Resume the route to …?" with Resume and Dismiss on
+      every screen. Tests: unit, end to end over gRPC across a restart, widget tests at 800×480. Not on the Pi.
       6.5.4 (docs) 2026-11-16: [setup/map-data.md](setup/map-data.md): every data source with its licence and
       on-screen credit, what the ODbL and the OSMF attribution guideline ask (checked against both), storage per
       file (Kansas, lower 48), and the limits: no heavy-vehicle or trailer guarantees, data age and coverage,

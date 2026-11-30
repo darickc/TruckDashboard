@@ -24,6 +24,7 @@ class FakeRouteSource implements RouteSource {
   final ValueNotifier<RouteView> _state;
   final destinations = <LatLng>[];
   final names = <String>[];
+  final details = <String>[];
   final mutes = <bool>[];
   var clears = 0;
 
@@ -39,6 +40,7 @@ class FakeRouteSource implements RouteSource {
   Future<void> setDestination(LatLng to, {String name = '', String detail = ''}) async {
     destinations.add(to);
     names.add(name);
+    details.add(detail);
   }
 
   @override

@@ -166,7 +166,11 @@ impl RouteService for Api {
             .collect();
         self.routing()?
             .commands
-            .send(Command::SetDestination(at, name.clone()))
+            .send(Command::SetDestination(
+                at,
+                name.clone(),
+                req.detail.clone(),
+            ))
             .await
             .map_err(|_| Status::unavailable("the guide has stopped"))?;
         // A recent destination. A failure to keep it doesn't stop the route;

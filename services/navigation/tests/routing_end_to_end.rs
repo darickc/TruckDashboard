@@ -13,6 +13,7 @@ use hyper_util::rt::TokioIo;
 use navigation::guide::{self, GuideConfig};
 use navigation::places::{Location, Places};
 use navigation::publisher::{self, PublisherConfig};
+use navigation::resume::{self, Resume};
 use navigation::server::{self, Api, RoutingApi};
 use navigation::sim::{self, SimConfig};
 use navigation::valhalla::{DEFAULT_TIMEOUT, ValhallaCli};
@@ -48,7 +49,23 @@ struct Service {
 }
 
 async fn start(test: &str, answer: &str, code: i32, with_tiles: bool) -> Service {
+    start_with(test, answer, code, with_tiles, None).await
+}
+
+/// [`start`], with `route_json` as the destination kept from before: a
+/// restart (ADR-0054).
+async fn start_with(
+    test: &str,
+    answer: &str,
+    code: i32,
+    with_tiles: bool,
+    route_json: Option<Vec<u8>>,
+) -> Service {
     let dir = temp(test);
+    if let Some(bytes) = route_json {
+        std::fs::create_dir_all(dir.join("state")).expect("state dir");
+        std::fs::write(dir.join("state/route.json"), bytes).expect("route.json");
+    }
     let tiles = dir.join("valhalla_tiles.tar");
     if with_tiles {
         std::fs::write(&tiles, b"not read by the fake").expect("tiles");
@@ -100,6 +117,11 @@ async fn start(test: &str, answer: &str, code: i32, with_tiles: bool) -> Service
         guidance_tx,
         route_tx,
         Some(voice),
+        Resume::open(
+            dir.join("state/route.json"),
+            Duration::from_secs(24 * 3600),
+            resume::now_unix_s(),
+        ),
     ));
     let places = Places::open(Location {
         file: dir.join("state/places.json"),
@@ -206,6 +228,12 @@ async fn routes_guides_and_arrives() {
     .await;
     let first = active.first().expect("active before arriving");
     assert_eq!(first.route_id, 1);
+    assert!(
+        active.iter().all(|g| g.resume.is_none()),
+        "the route being driven isn't offered"
+    );
+    // Arrived: nothing to resume after a restart.
+    assert!(!s.dir.join("state/route.json").exists());
     assert_eq!(first.destination, Some(dest()));
     assert_eq!(first.destination_name, "Grain elevator");
     // Spoken, from Valhalla's words, and the arrival last. (At the
@@ -306,6 +334,93 @@ async fn routes_guides_and_arrives() {
     assert!(kept.contains("\"muted\": true"), "{kept}");
     let g = until(&mut stream, |g| g.voice.as_ref().is_some_and(|v| v.muted)).await;
     assert_eq!(g.state, pb::RouteState::Idle as i32);
+}
+
+async fn watch(s: &mut Service) -> tonic::Streaming<pb::WatchGuidanceResponse> {
+    s.client
+        .watch_guidance(pb::WatchGuidanceRequest {})
+        .await
+        .expect("watch")
+        .into_inner()
+}
+
+/// ADR-0054: the truck turned off with a route on, at a gas stop.
+#[tokio::test]
+async fn a_route_is_offered_after_a_restart() {
+    let mut s = start("resume-1", "valhalla-3.9.1-route-auto.json", 0, true).await;
+    let mut stream = watch(&mut s).await;
+    until(&mut stream, |g| g.state != 0).await;
+    s.client
+        .set_destination(pb::SetDestinationRequest {
+            destination: Some(dest()),
+            name: "Grain elevator".to_string(),
+            detail: "Smith Center".to_string(),
+        })
+        .await
+        .expect("set");
+    let file = s.dir.join("state/route.json");
+    let g = until(&mut stream, |g| {
+        g.state == pb::RouteState::Routing as i32 || g.state == pb::RouteState::Active as i32
+    })
+    .await;
+    assert!(g.resume.is_none(), "the route being driven isn't offered");
+    let saved = std::fs::read(&file).expect("kept while the route is on");
+
+    // The Pi starts again, with that file: offered, not routed.
+    let mut t = start_with(
+        "resume-2",
+        "valhalla-3.9.1-route-auto.json",
+        0,
+        true,
+        Some(saved.clone()),
+    )
+    .await;
+    let mut stream = watch(&mut t).await;
+    let g = until(&mut stream, |g| g.state != 0).await;
+    assert_eq!(
+        g.state,
+        pb::RouteState::Idle as i32,
+        "never routed on its own"
+    );
+    assert_eq!(g.destination, None);
+    let offer = g.resume.expect("offered");
+    assert_eq!(offer.destination, Some(dest()));
+    assert_eq!(offer.name, "Grain elevator");
+    assert_eq!(offer.detail, "Smith Center");
+    assert!(offer.set_at_unix_s > 0);
+    // Dismissed: gone, and not offered again.
+    t.client
+        .clear_route(pb::ClearRouteRequest {})
+        .await
+        .expect("clear");
+    until(&mut stream, |g| g.resume.is_none()).await;
+    assert!(!t.dir.join("state/route.json").exists());
+
+    // Resumed: the dashboard sets the offered destination; the route is on
+    // and kept again.
+    let mut u = start_with(
+        "resume-3",
+        "valhalla-3.9.1-route-auto.json",
+        0,
+        true,
+        Some(saved),
+    )
+    .await;
+    let mut stream = watch(&mut u).await;
+    let g = until(&mut stream, |g| g.resume.is_some()).await;
+    let offer = g.resume.unwrap();
+    u.client
+        .set_destination(pb::SetDestinationRequest {
+            destination: offer.destination,
+            name: offer.name,
+            detail: offer.detail,
+        })
+        .await
+        .expect("resume");
+    let g = until(&mut stream, |g| g.state == pb::RouteState::Active as i32).await;
+    assert!(g.resume.is_none());
+    assert_eq!(g.destination_name, "Grain elevator");
+    assert!(u.dir.join("state/route.json").exists());
 }
 
 #[tokio::test]

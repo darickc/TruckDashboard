@@ -219,6 +219,16 @@ Guidance guidanceFromPb(pb.Guidance g, Duration receivedAt) {
             prompts: g.voice.prompts.toInt(),
           )
         : null,
+    resume: g.hasResume() && g.resume.hasDestination()
+        ? ResumeOffer(
+            destination: _latLng(g.resume.destination),
+            name: g.resume.name,
+            detail: g.resume.detail,
+            setAt: g.resume.setAtUnixS > 0
+                ? DateTime.fromMillisecondsSinceEpoch(g.resume.setAtUnixS.toInt() * 1000, isUtc: true)
+                : null,
+          )
+        : null,
   );
 }
 

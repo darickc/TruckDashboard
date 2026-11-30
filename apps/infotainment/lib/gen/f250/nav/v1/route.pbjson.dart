@@ -186,6 +186,14 @@ const Guidance$json = {
       '6': '.f250.nav.v1.Voice',
       '10': 'voice'
     },
+    {
+      '1': 'resume',
+      '3': 9,
+      '4': 1,
+      '5': 11,
+      '6': '.f250.nav.v1.ResumeOffer',
+      '10': 'resume'
+    },
   ],
 };
 
@@ -196,7 +204,32 @@ final $typed_data.Uint8List guidanceDescriptor = $convert.base64Decode(
     'MC5uYXYudjEuTGF0TG9uUgtkZXN0aW5hdGlvbhIxCghwcm9ncmVzcxgEIAEoCzIVLmYyNTAubm'
     'F2LnYxLlByb2dyZXNzUghwcm9ncmVzcxIWCgZkZXRhaWwYBSABKAlSBmRldGFpbBIaCghyZXJv'
     'dXRlcxgGIAEoDVIIcmVyb3V0ZXMSKQoQZGVzdGluYXRpb25fbmFtZRgHIAEoCVIPZGVzdGluYX'
-    'Rpb25OYW1lEigKBXZvaWNlGAggASgLMhIuZjI1MC5uYXYudjEuVm9pY2VSBXZvaWNl');
+    'Rpb25OYW1lEigKBXZvaWNlGAggASgLMhIuZjI1MC5uYXYudjEuVm9pY2VSBXZvaWNlEjAKBnJl'
+    'c3VtZRgJIAEoCzIYLmYyNTAubmF2LnYxLlJlc3VtZU9mZmVyUgZyZXN1bWU=');
+
+@$core.Deprecated('Use resumeOfferDescriptor instead')
+const ResumeOffer$json = {
+  '1': 'ResumeOffer',
+  '2': [
+    {
+      '1': 'destination',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.f250.nav.v1.LatLon',
+      '10': 'destination'
+    },
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'detail', '3': 3, '4': 1, '5': 9, '10': 'detail'},
+    {'1': 'set_at_unix_s', '3': 4, '4': 1, '5': 3, '10': 'setAtUnixS'},
+  ],
+};
+
+/// Descriptor for `ResumeOffer`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resumeOfferDescriptor = $convert.base64Decode(
+    'CgtSZXN1bWVPZmZlchI1CgtkZXN0aW5hdGlvbhgBIAEoCzITLmYyNTAubmF2LnYxLkxhdExvbl'
+    'ILZGVzdGluYXRpb24SEgoEbmFtZRgCIAEoCVIEbmFtZRIWCgZkZXRhaWwYAyABKAlSBmRldGFp'
+    'bBIhCg1zZXRfYXRfdW5peF9zGAQgASgDUgpzZXRBdFVuaXhT');
 
 @$core.Deprecated('Use voiceDescriptor instead')
 const Voice$json = {

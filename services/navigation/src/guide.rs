@@ -13,6 +13,7 @@ use f250_proto::nav::v1 as pb;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
+use crate::resume::{self, Resume};
 use crate::valhalla::{Costing, LatLon, Route, RouteRequest, Router, Units, distance_m};
 use crate::voice::{Moment, Voice};
 
@@ -408,6 +409,7 @@ impl Guide {
             reroutes: self.reroutes,
             destination_name: self.destination_name.clone(),
             voice: None,
+            resume: None,
         }
     }
 }
@@ -447,8 +449,9 @@ pub fn route_to_pb(r: &Route) -> pb::Route {
 /// What the API sends the guide.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
-    /// A destination, and what it is called ("" for a point on the map).
-    SetDestination(LatLon, String),
+    /// A destination, what it is called ("" for a point on the map) and its
+    /// second line ("Smith Center"), kept for resuming it (ADR-0054).
+    SetDestination(LatLon, String, String),
     Clear,
     /// Mute or unmute spoken directions (ADR-0040).
     SetVoice {
@@ -461,8 +464,10 @@ pub enum Command {
 pub const TICK: Duration = Duration::from_secs(1);
 
 /// Runs the guide until `commands` closes. Publishes guidance and the
-/// current route (for GetRoute and the simulated receiver), and speaks
-/// directions with `voice`, if any.
+/// current route (for GetRoute and the simulated receiver), speaks
+/// directions with `voice`, if any, and keeps the destination in `resume`
+/// so it can be offered after a restart (ADR-0054).
+#[allow(clippy::too_many_arguments)]
 pub async fn run<R: Router>(
     cfg: GuideConfig,
     router: Arc<R>,
@@ -471,6 +476,7 @@ pub async fn run<R: Router>(
     guidance: watch::Sender<pb::Guidance>,
     route_out: watch::Sender<Option<Arc<Route>>>,
     mut voice: Option<Voice>,
+    mut resume: Resume,
 ) {
     let start = tokio::time::Instant::now();
     let mut guide = Guide::new(cfg);
@@ -494,9 +500,17 @@ pub async fn run<R: Router>(
                     }
                     guide.clear();
                     guide.set_available(router.check());
-                    if let Command::SetDestination(to, name) = cmd {
-                        guide.set_destination(to);
-                        guide.name_destination(&name);
+                    match cmd {
+                        Command::SetDestination(to, name, detail) => {
+                            guide.set_destination(to);
+                            guide.name_destination(&name);
+                            // Kept only when the guide took it: without
+                            // routing, an offer stays.
+                            if guide.state() != State::Unavailable {
+                                resume.set(to, &name, &detail, resume::now_unix_s());
+                            }
+                        }
+                        _ => resume.done(),
                     }
                 }
             },
@@ -517,6 +531,9 @@ pub async fn run<R: Router>(
         let now = start.elapsed();
         let here = here(&position.borrow());
         guide.update(here, now);
+        if guide.state() == State::Arrived {
+            resume.done();
+        }
         if let Some(req) = guide.request(here, now) {
             let router = router.clone();
             pending = Some(tokio::spawn(async move { router.route(req).await }));
@@ -536,6 +553,7 @@ pub async fn run<R: Router>(
             });
             g.voice = Some(v.to_pb());
         }
+        g.resume = resume.to_pb();
         let route = guide.route().cloned();
         route_out.send_if_modified(|r| {
             let changed = r.as_ref().map(|r| r.id) != route.as_ref().map(|r| r.id);

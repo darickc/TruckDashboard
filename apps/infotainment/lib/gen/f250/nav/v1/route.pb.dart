@@ -520,6 +520,7 @@ class Guidance extends $pb.GeneratedMessage {
     $core.int? reroutes,
     $core.String? destinationName,
     Voice? voice,
+    ResumeOffer? resume,
   }) {
     final result = Guidance._();
     if (state != null) result.state = state;
@@ -530,6 +531,7 @@ class Guidance extends $pb.GeneratedMessage {
     if (reroutes != null) result.reroutes = reroutes;
     if (destinationName != null) result.destinationName = destinationName;
     if (voice != null) result.voice = voice;
+    if (resume != null) result.resume = resume;
     return result;
   }
 
@@ -559,6 +561,8 @@ class Guidance extends $pb.GeneratedMessage {
     ..aOS(7, _omitFieldNames ? '' : 'destinationName')
     ..aOM<Voice>(8, _omitFieldNames ? '' : 'voice',
         subBuilder: Voice.$_createMessage)
+    ..aOM<ResumeOffer>(9, _omitFieldNames ? '' : 'resume',
+        subBuilder: ResumeOffer.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -666,6 +670,121 @@ class Guidance extends $pb.GeneratedMessage {
   void clearVoice() => $_clearField(8);
   @$pb.TagNumber(8)
   Voice ensureVoice() => $_ensure(7);
+
+  /// A destination from before navigation last stopped (the truck turned off
+  /// with a route on, ADR-0054), offered until it is resumed (SetDestination
+  /// with it), dismissed (ClearRoute) or replaced by a new destination.
+  /// Never routed on its own.
+  @$pb.TagNumber(9)
+  ResumeOffer get resume => $_getN(8);
+  @$pb.TagNumber(9)
+  set resume(ResumeOffer value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasResume() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearResume() => $_clearField(9);
+  @$pb.TagNumber(9)
+  ResumeOffer ensureResume() => $_ensure(8);
+}
+
+/// A destination set before navigation last stopped, not reached or cleared
+/// (ADR-0054).
+class ResumeOffer extends $pb.GeneratedMessage {
+  factory ResumeOffer({
+    LatLon? destination,
+    $core.String? name,
+    $core.String? detail,
+    $fixnum.Int64? setAtUnixS,
+  }) {
+    final result = ResumeOffer._();
+    if (destination != null) result.destination = destination;
+    if (name != null) result.name = name;
+    if (detail != null) result.detail = detail;
+    if (setAtUnixS != null) result.setAtUnixS = setAtUnixS;
+    return result;
+  }
+
+  ResumeOffer._();
+
+  factory ResumeOffer.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResumeOffer()..mergeFromBuffer(data, registry);
+  factory ResumeOffer.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResumeOffer()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ResumeOffer',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'f250.nav.v1'),
+      createEmptyInstance: ResumeOffer.$_createMessage)
+    ..aOM<LatLon>(1, _omitFieldNames ? '' : 'destination',
+        subBuilder: LatLon.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOS(3, _omitFieldNames ? '' : 'detail')
+    ..aInt64(4, _omitFieldNames ? '' : 'setAtUnixS')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResumeOffer clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResumeOffer copyWith(void Function(ResumeOffer) updates) =>
+      super.copyWith((message) => updates(message as ResumeOffer))
+          as ResumeOffer;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ResumeOffer() / ResumeOffer.new instead')
+  static ResumeOffer create() => ResumeOffer._();
+  static $pb.GeneratedMessage $_createMessage() => ResumeOffer._();
+  @$core.override
+  ResumeOffer createEmptyInstance() => ResumeOffer._();
+  @$core.pragma('dart2js:noInline')
+  static ResumeOffer getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ResumeOffer>(
+          ResumeOffer.$_createMessage);
+  static ResumeOffer? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  LatLon get destination => $_getN(0);
+  @$pb.TagNumber(1)
+  set destination(LatLon value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDestination() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDestination() => $_clearField(1);
+  @$pb.TagNumber(1)
+  LatLon ensureDestination() => $_ensure(0);
+
+  /// As SetDestination named it; empty for a point on the map.
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get detail => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set detail($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDetail() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDetail() => $_clearField(3);
+
+  /// When it was set, by the Pi's clock then (Unix seconds).
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get setAtUnixS => $_getI64(3);
+  @$pb.TagNumber(4)
+  set setAtUnixS($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSetAtUnixS() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSetAtUnixS() => $_clearField(4);
 }
 
 /// Spoken directions: muted or not, whether they can be heard, and the last

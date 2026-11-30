@@ -57,6 +57,25 @@ class VoiceState {
   final int prompts;
 }
 
+/// A destination set before navigation last stopped, not reached or cleared:
+/// the truck was turned off with a route on (ADR-0054). Navigation offers it
+/// and never routes it on its own; the driver resumes or dismisses it.
+@immutable
+class ResumeOffer {
+  const ResumeOffer({required this.destination, this.name = '', this.detail = '', this.setAt});
+
+  final LatLng destination;
+
+  /// As it was set ("Home", a search result), or empty for a point on the map.
+  final String name;
+
+  /// Its second line ("Smith Center"), or empty.
+  final String detail;
+
+  /// When it was set, by the Pi's clock then; null when not known.
+  final DateTime? setAt;
+}
+
 /// One guidance message.
 @immutable
 class Guidance {
@@ -70,6 +89,7 @@ class Guidance {
     this.reroutes = 0,
     this.destinationName = '',
     this.voice,
+    this.resume,
   });
 
   final RouteState state;
@@ -91,6 +111,9 @@ class Guidance {
 
   /// Spoken directions; null from a service without them.
   final VoiceState? voice;
+
+  /// A destination from before a restart, offered to resume (ADR-0054).
+  final ResumeOffer? resume;
 }
 
 @immutable
@@ -196,6 +219,15 @@ class RouteView {
   bool get voiceWanted {
     final v = guidance?.voice;
     return link == RouteLink.connected && v != null && !v.muted;
+  }
+
+  /// The destination navigation offers to resume (ADR-0054), while it can be
+  /// acted on: over a live link, with routing available and no destination
+  /// set. Null otherwise.
+  ResumeOffer? get resumeOffer {
+    final g = guidance;
+    if (link != RouteLink.connected || g == null || g.state != RouteState.idle) return null;
+    return g.resume;
   }
 
   RouteView copyWith({

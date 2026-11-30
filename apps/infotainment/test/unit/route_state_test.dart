@@ -24,6 +24,39 @@ pb.Guidance active({bool withProgress = true}) => pb.Guidance(
 
 void main() {
   group('guidanceFromPb', () {
+    test('a destination offered after a restart (ADR-0054)', () {
+      final idle = pb.Guidance(state: pb.RouteState.ROUTE_STATE_IDLE)
+        ..resume = pb.ResumeOffer(
+          destination: pb.LatLon(latitudeDeg: 39.8103, longitudeDeg: -98.5559),
+          name: 'Grain elevator',
+          detail: 'Smith Center',
+          setAtUnixS: Int64(1796000000),
+        );
+      final o = guidanceFromPb(idle, Duration.zero).resume!;
+      expect(o.destination, const LatLng(39.8103, -98.5559));
+      expect((o.name, o.detail), ('Grain elevator', 'Smith Center'));
+      expect(o.setAt, DateTime.fromMillisecondsSinceEpoch(1796000000000, isUtc: true));
+      // A time of 0 isn't known; none at all from an older service.
+      idle.resume.setAtUnixS = Int64.ZERO;
+      expect(guidanceFromPb(idle, Duration.zero).resume!.setAt, isNull);
+      expect(guidanceFromPb(pb.Guidance(state: pb.RouteState.ROUTE_STATE_IDLE), Duration.zero).resume, isNull);
+    });
+
+    test('the offer is only acted on while idle over a live link', () {
+      const offer = ResumeOffer(destination: LatLng(39.8, -98.5));
+      RouteView v(RouteState state, [RouteLink link = RouteLink.connected]) => RouteView(
+        link: link,
+        guidance: Guidance(state: state, receivedAt: Duration.zero, resume: offer),
+      );
+      expect(v(RouteState.idle).resumeOffer, same(offer));
+      expect(v(RouteState.idle, RouteLink.lost).resumeOffer, isNull);
+      expect(v(RouteState.idle, RouteLink.connecting).resumeOffer, isNull);
+      for (final s in RouteState.values.where((s) => s != RouteState.idle)) {
+        expect(v(s).resumeOffer, isNull, reason: '$s');
+      }
+      expect(const RouteView(link: RouteLink.connected).resumeOffer, isNull);
+    });
+
     test('an active route with progress', () {
       final g = guidanceFromPb(active(), const Duration(seconds: 9));
       expect(g.state, RouteState.active);

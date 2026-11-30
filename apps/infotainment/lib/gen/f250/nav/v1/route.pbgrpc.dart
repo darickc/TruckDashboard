@@ -42,7 +42,8 @@ class RouteServiceClient extends $grpc.Client {
     return $createUnaryCall(_$setDestination, request, options: options);
   }
 
-  /// Drops the destination and the route.
+  /// Drops the destination and the route, or the offer to resume one
+  /// (Guidance.resume).
   $grpc.ResponseFuture<$0.ClearRouteResponse> clearRoute(
     $0.ClearRouteRequest request, {
     $grpc.CallOptions? options,

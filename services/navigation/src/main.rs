@@ -20,6 +20,7 @@ use navigation::guide::{self, GuideConfig};
 use navigation::mapbox::{self, Curl, Mapbox, OnlineFirst, Tiles};
 use navigation::places::{self, Places};
 use navigation::publisher::{self, PublisherConfig};
+use navigation::resume::{self, Resume};
 use navigation::search::Searcher;
 use navigation::server::{self, Api, RoutingApi};
 use navigation::sim::{self, SimConfig};
@@ -110,8 +111,9 @@ struct Args {
     /// Arrived within this many metres of the destination. An example.
     #[arg(long, default_value_t = 40.0)]
     arrive_m: f64,
-    /// Saved places (places.json) and the voice's mute setting (voice.json)
-    /// go here: on the data drive (ADR-0040).
+    /// Saved places (places.json), the voice's mute setting (voice.json)
+    /// and the destination to resume after a restart (route.json) go here:
+    /// on the data drive (ADR-0040, ADR-0054).
     #[arg(
         long,
         default_value = "/var/lib/f250/storage/navigation",
@@ -124,6 +126,11 @@ struct Args {
     places_drive: Option<PathBuf>,
     #[arg(long, default_value = "/var/lib/f250-nav", value_name = "DIR")]
     places_fallback_dir: PathBuf,
+    /// After a restart, a destination set within this many hours, not
+    /// reached or cleared, is offered to resume (ADR-0054); older ones are
+    /// dropped. An example: a stop for gas or a night on the road.
+    #[arg(long, default_value_t = 24)]
+    resume_within_h: u64,
     /// audio-manager's API (unix:PATH or tcp:HOST:PORT): it says the
     /// prompts and pauses the music while they are spoken (ADR-0039,
     /// ADR-0040).
@@ -350,6 +357,11 @@ async fn main() -> ExitCode {
         speaker,
         Some(state_dir.join("voice.json")),
     );
+    let resume = Resume::open(
+        state_dir.join("route.json"),
+        Duration::from_secs(args.resume_within_h.saturating_mul(3600)),
+        resume::now_unix_s(),
+    );
     let (commands_tx, commands_rx) = mpsc::channel(8);
     let (guidance_tx, guidance_rx) = watch::channel(f250_proto::nav::v1::Guidance::default());
     tokio::spawn(guide::run(
@@ -360,6 +372,7 @@ async fn main() -> ExitCode {
         guidance_tx,
         route_tx,
         Some(voice),
+        resume,
     ));
     if args.search_index.is_file() {
         eprintln!(

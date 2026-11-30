@@ -12,7 +12,8 @@ service RouteService {
   // Returns at once; the result arrives on WatchGuidance (ROUTING, then
   // ACTIVE or FAILED).
   rpc SetDestination(SetDestinationRequest) returns (SetDestinationResponse);
-  // Drops the destination and the route.
+  // Drops the destination and the route, or the offer to resume one
+  // (Guidance.resume).
   rpc ClearRoute(ClearRouteRequest) returns (ClearRouteResponse);
   // Guidance now, then on every change and at least once a second.
   rpc WatchGuidance(WatchGuidanceRequest) returns (stream WatchGuidanceResponse);
@@ -113,6 +114,22 @@ message Guidance {
   string destination_name = 7;
   // Spoken directions (ADR-0040).
   Voice voice = 8;
+  // A destination from before navigation last stopped (the truck turned off
+  // with a route on, ADR-0054), offered until it is resumed (SetDestination
+  // with it), dismissed (ClearRoute) or replaced by a new destination.
+  // Never routed on its own.
+  ResumeOffer resume = 9;
+}
+
+// A destination set before navigation last stopped, not reached or cleared
+// (ADR-0054).
+message ResumeOffer {
+  LatLon destination = 1;
+  // As SetDestination named it; empty for a point on the map.
+  string name = 2;
+  string detail = 3;
+  // When it was set, by the Pi's clock then (Unix seconds).
+  int64 set_at_unix_s = 4;
 }
 
 // Spoken directions: muted or not, whether they can be heard, and the last
