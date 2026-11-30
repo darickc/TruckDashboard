@@ -915,6 +915,28 @@ final $typed_data.Uint8List stopSpeakingResponseDescriptor =
     $convert.base64Decode(
         'ChRTdG9wU3BlYWtpbmdSZXNwb25zZRIYCgdzdG9wcGVkGAEgASgIUgdzdG9wcGVk');
 
+@$core.Deprecated('Use prepareVoiceRequestDescriptor instead')
+const PrepareVoiceRequest$json = {
+  '1': 'PrepareVoiceRequest',
+  '2': [
+    {'1': 'source', '3': 1, '4': 1, '5': 9, '10': 'source'},
+  ],
+};
+
+/// Descriptor for `PrepareVoiceRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List prepareVoiceRequestDescriptor =
+    $convert.base64Decode(
+        'ChNQcmVwYXJlVm9pY2VSZXF1ZXN0EhYKBnNvdXJjZRgBIAEoCVIGc291cmNl');
+
+@$core.Deprecated('Use prepareVoiceResponseDescriptor instead')
+const PrepareVoiceResponse$json = {
+  '1': 'PrepareVoiceResponse',
+};
+
+/// Descriptor for `PrepareVoiceResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List prepareVoiceResponseDescriptor =
+    $convert.base64Decode('ChRQcmVwYXJlVm9pY2VSZXNwb25zZQ==');
+
 @$core.Deprecated('Use getCoverArtRequestDescriptor instead')
 const GetCoverArtRequest$json = {
   '1': 'GetCoverArtRequest',

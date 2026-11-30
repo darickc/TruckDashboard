@@ -10,14 +10,17 @@
 # (PipeWire came back with the audio manager; gpsd with GPS).
 require recipes-platform/images/agl-image-compositor.bb
 
-# No "splash" feature: AGL removes it on the Pi (agl_raspberrypi.inc). The boot
-# splash comes from psplash-portrait-config, which pulls in psplash, as on
-# the demo image.
+# No "splash" feature: AGL removes it on the Pi (agl_raspberrypi.inc, "Psplash
+# causes crash on first boot on RPi"). The splash is psplash-f250 (ADR-0053,
+# recipes-core/psplash): psplash with our image, /usr/bin/psplash. The demo's
+# psplash-portrait-config installed only psplash's scripts and drop-ins for a
+# rotated screen, never the program, so the panel stayed dark until the
+# compositor started [BENCH] (bench-log 2026-11-29).
 IMAGE_FEATURES += "ssh-server-openssh"
 
 IMAGE_INSTALL += " \
     weston-ini-conf-flutter \
-    psplash-portrait-config \
+    psplash-f250 \
     ttf-dejavu-sans \
     ttf-dejavu-sans-mono \
     bluez5 \

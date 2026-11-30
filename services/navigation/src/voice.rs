@@ -442,6 +442,10 @@ pub trait Speaker: Send + 'static {
     /// Stops anything being said (muted, or the route ended).
     fn stop(&mut self);
     fn status(&self) -> SpeakerStatus;
+    /// A destination was set: prompts will follow soon. audio-manager loads
+    /// its natural voice then, not at boot (ADR-0048 amendment). Nothing by
+    /// default.
+    fn prepare(&mut self) {}
 }
 
 /// Prompts to the log only: what navigation does where there is no audio
@@ -551,6 +555,7 @@ impl Speaker for CommandSpeaker {
 pub struct RecordingSpeaker {
     pub said: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
     pub stops: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    pub prepares: std::sync::Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl Speaker for RecordingSpeaker {
@@ -561,6 +566,10 @@ impl Speaker for RecordingSpeaker {
     }
     fn stop(&mut self) {
         self.stops
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    fn prepare(&mut self) {
+        self.prepares
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
     fn status(&self) -> SpeakerStatus {
@@ -578,6 +587,8 @@ pub struct Voice {
     pub speaker: Box<dyn Speaker>,
     /// The mute setting survives restarts here; None keeps it in memory.
     pub settings: Option<PathBuf>,
+    /// The speaker was asked to get ready for this destination.
+    prepared: bool,
 }
 
 impl Voice {
@@ -589,6 +600,7 @@ impl Voice {
             prompter: Prompter::new(cfg, muted),
             speaker,
             settings,
+            prepared: false,
         }
     }
 
@@ -612,9 +624,18 @@ impl Voice {
 
     /// After a guide update: say what is due.
     pub fn update(&mut self, m: Moment<'_>) {
-        if matches!(m.state, State::Idle | State::Unavailable) && self.prompter.route_id != 0 {
+        let no_destination = matches!(m.state, State::Idle | State::Unavailable);
+        if no_destination && self.prompter.route_id != 0 {
             self.speaker.stop();
         }
+        // Get the voice ready once there is a destination, while the route
+        // is worked out: the first prompt comes with the route. Again after
+        // an unmute or a new destination.
+        let wanted = !no_destination && !self.prompter.muted();
+        if wanted && !self.prepared {
+            self.speaker.prepare();
+        }
+        self.prepared = wanted;
         if let Some(p) = self.prompter.update(m) {
             self.speaker.speak(&p.text);
         }
@@ -1000,6 +1021,62 @@ mod tests {
         assert_eq!(lower_first("Turn right."), "turn right.");
         assert_eq!(lower_first("US 36 begins."), "US 36 begins.");
         assert_eq!(lower_first(""), "");
+    }
+
+    #[test]
+    fn voice_is_prepared_once_a_destination_is_set() {
+        use std::sync::atomic::Ordering::Relaxed;
+        let rec = RecordingSpeaker::default();
+        let mut v = Voice::new(VoiceConfig::default(), Box::new(rec.clone()), None);
+        let r = route(1);
+        let idle = Moment {
+            state: State::Idle,
+            route: None,
+            progress: None,
+            ..at(&r, 0.0, 0.0, S(0))
+        };
+        v.update(idle);
+        assert_eq!(
+            rec.prepares.load(Relaxed),
+            0,
+            "nothing without a destination"
+        );
+        // Routing: no route yet, and the voice is asked for at once.
+        let routing = Moment {
+            state: State::Routing,
+            route: None,
+            progress: None,
+            ..at(&r, 0.0, 0.0, S(1))
+        };
+        v.update(routing);
+        assert_eq!(rec.prepares.load(Relaxed), 1);
+        v.update(at(&r, 0.0, 5.0, S(2)));
+        v.update(at(&r, 10.0, 5.0, S(3)));
+        assert_eq!(rec.prepares.load(Relaxed), 1, "once a destination");
+        // Muted: not asked for; unmuted: asked again.
+        v.set_muted(true);
+        v.update(at(&r, 20.0, 5.0, S(4)));
+        v.set_muted(false);
+        v.update(at(&r, 30.0, 5.0, S(5)));
+        assert_eq!(rec.prepares.load(Relaxed), 2);
+        // Cleared, then a new destination.
+        v.update(Moment { now: S(6), ..idle });
+        v.update(Moment {
+            now: S(7),
+            ..routing
+        });
+        assert_eq!(rec.prepares.load(Relaxed), 3);
+    }
+
+    #[test]
+    fn muted_voice_is_never_prepared() {
+        use std::sync::atomic::Ordering::Relaxed;
+        let rec = RecordingSpeaker::default();
+        let mut v = Voice::new(VoiceConfig::default(), Box::new(rec.clone()), None);
+        v.set_muted(true);
+        let r = route(1);
+        v.update(at(&r, 0.0, 5.0, S(0)));
+        assert_eq!(rec.prepares.load(Relaxed), 0);
     }
 
     #[test]

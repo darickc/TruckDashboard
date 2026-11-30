@@ -27,8 +27,12 @@
 # leaves /run readable). bluetoothd runs with --experimental for the
 # player's ObexPort (bluetooth.service.d/50-f250.conf).
 #
-# Spoken directions (ADR-0048): speak-prompt asks f250-tts.service, started
-# with this unit, for Piper's WAV on /run/f250-tts/tts.sock, else uses Flite.
+# Spoken directions (ADR-0048): speak-prompt asks f250-tts.service for
+# Piper's WAV on /run/f250-tts/tts.sock, else uses Flite. Piper isn't loaded
+# at boot: f250-tts.path, started with this unit, starts it when
+# audio-manager creates /run/f250-audio/voice-wanted (navigation's
+# PrepareVoice once a destination is set, or a first prompt; ADR-0048
+# amendment).
 #
 # Calls (ADR-0045): the phone gets the call microphone through
 # f250-echo-cancel.service's WebRTC canceller (its source f250.call-aec),
@@ -46,8 +50,8 @@
 # the filter-chain keeps up without xruns.
 [Unit]
 Description=F-250 audio manager (Bluetooth audio, speaker DSP)
-Wants=bluetooth.service pipewire.socket f250-obexd.service f250-calls-config.service f250-echo-cancel.service f250-tts.service
-After=bluetooth.service pipewire.socket dbus.service f250-obexd.service f250-calls-config.service f250-echo-cancel.service f250-tts.service
+Wants=bluetooth.service pipewire.socket f250-obexd.service f250-calls-config.service f250-echo-cancel.service f250-tts.path
+After=bluetooth.service pipewire.socket dbus.service f250-obexd.service f250-calls-config.service f250-echo-cancel.service
 
 [Service]
 Type=notify

@@ -255,6 +255,15 @@ impl AudioService for Api {
         Ok(Response::new(pb::StopSpeakingResponse { stopped }))
     }
 
+    async fn prepare_voice(
+        &self,
+        req: Request<pb::PrepareVoiceRequest>,
+    ) -> Result<Response<pb::PrepareVoiceResponse>, Status> {
+        self.manager
+            .prepare_voice(&source_of(&req.into_inner().source));
+        Ok(Response::new(pb::PrepareVoiceResponse {}))
+    }
+
     async fn get_cover_art(
         &self,
         req: Request<pb::GetCoverArtRequest>,

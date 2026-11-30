@@ -149,6 +149,17 @@ class AudioServiceClient extends $grpc.Client {
     return $createUnaryCall(_$stopSpeaking, request, options: options);
   }
 
+  /// Gets the voice ready before the first prompt (a destination was set):
+  /// the natural voice takes a few seconds to load and isn't loaded at boot
+  /// (ADR-0048 amendment). Returns at once. A prompt said before it is ready
+  /// uses the fallback voice.
+  $grpc.ResponseFuture<$0.PrepareVoiceResponse> prepareVoice(
+    $0.PrepareVoiceRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$prepareVoice, request, options: options);
+  }
+
   /// The picture of the track now playing (NowPlaying.cover_art_id), as the
   /// phone sent it. found is false for an id that isn't the current one: a
   /// picture is never served for a track that has gone.
@@ -298,6 +309,11 @@ class AudioServiceClient extends $grpc.Client {
           '/f250.audio.v1.AudioService/StopSpeaking',
           ($0.StopSpeakingRequest value) => value.writeToBuffer(),
           $0.StopSpeakingResponse.fromBuffer);
+  static final _$prepareVoice =
+      $grpc.ClientMethod<$0.PrepareVoiceRequest, $0.PrepareVoiceResponse>(
+          '/f250.audio.v1.AudioService/PrepareVoice',
+          ($0.PrepareVoiceRequest value) => value.writeToBuffer(),
+          $0.PrepareVoiceResponse.fromBuffer);
   static final _$getCoverArt =
       $grpc.ClientMethod<$0.GetCoverArtRequest, $0.GetCoverArtResponse>(
           '/f250.audio.v1.AudioService/GetCoverArt',
@@ -451,6 +467,15 @@ abstract class AudioServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.StopSpeakingRequest.fromBuffer(value),
             ($0.StopSpeakingResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.PrepareVoiceRequest, $0.PrepareVoiceResponse>(
+            'PrepareVoice',
+            prepareVoice_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.PrepareVoiceRequest.fromBuffer(value),
+            ($0.PrepareVoiceResponse value) => value.writeToBuffer()));
     $addMethod(
         $grpc.ServiceMethod<$0.GetCoverArtRequest, $0.GetCoverArtResponse>(
             'GetCoverArt',
@@ -628,6 +653,15 @@ abstract class AudioServiceBase extends $grpc.Service {
 
   $async.Future<$0.StopSpeakingResponse> stopSpeaking(
       $grpc.ServiceCall call, $0.StopSpeakingRequest request);
+
+  $async.Future<$0.PrepareVoiceResponse> prepareVoice_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.PrepareVoiceRequest> $request) async {
+    return prepareVoice($call, await $request);
+  }
+
+  $async.Future<$0.PrepareVoiceResponse> prepareVoice(
+      $grpc.ServiceCall call, $0.PrepareVoiceRequest request);
 
   $async.Future<$0.GetCoverArtResponse> getCoverArt_Pre($grpc.ServiceCall $call,
       $async.Future<$0.GetCoverArtRequest> $request) async {

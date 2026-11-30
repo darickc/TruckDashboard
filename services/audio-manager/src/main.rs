@@ -102,6 +102,12 @@ struct Args {
     /// the Mac). Empty: simulated with --simulate, else prompts are refused.
     #[arg(long)]
     voice_command: Option<PathBuf>,
+    /// With --voice-command: a file created when a voice is wanted
+    /// (PrepareVoice, or a prompt), which starts the natural voice on the Pi
+    /// (/run/f250-audio/voice-wanted, watched by f250-tts.path; ADR-0048
+    /// amendment). Empty: nothing to wake.
+    #[arg(long, default_value = "")]
+    voice_wake: String,
     /// The music resumes this long after the last prompt, milliseconds. An
     /// example value.
     #[arg(long, default_value_t = 1000)]
@@ -304,6 +310,8 @@ async fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
         Arc::new(CommandVoice {
             program: program.clone(),
             timeout: Duration::from_secs(30),
+            wake: (!args.voice_wake.trim().is_empty())
+                .then(|| PathBuf::from(args.voice_wake.trim())),
         })
     } else if args.simulate {
         Arc::new(SimVoice::default())

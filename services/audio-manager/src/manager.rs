@@ -1159,6 +1159,14 @@ impl Manager {
     }
 
     /// Stops the prompt being said. False: nothing was.
+    /// Gets the voice ready for prompts soon (a destination was set).
+    pub fn prepare_voice(&self, source: &str) {
+        if self.voice.available().is_ok() {
+            eprintln!("[audio] {source}: voice wanted");
+            self.voice.prepare();
+        }
+    }
+
     pub fn stop_speaking(self: &Arc<Self>, source: &str) -> bool {
         let was = {
             let mut inner = self.lock();

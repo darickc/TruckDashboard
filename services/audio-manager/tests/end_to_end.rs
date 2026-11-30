@@ -710,6 +710,14 @@ async fn a_prompt_pauses_the_music_and_resumes_it_after_the_hold() {
     })
     .await;
     assert!(prompts(&m).available);
+    // A destination was set: answered at once (the simulated voice has
+    // nothing to load).
+    r.client
+        .prepare_voice(pb::PrepareVoiceRequest {
+            source: "test".into(),
+        })
+        .await
+        .unwrap();
     assert!(
         speak(&mut r.client, "In half a mile, turn right.")
             .await

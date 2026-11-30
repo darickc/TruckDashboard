@@ -69,6 +69,17 @@ impl AudioService for Fake {
         Ok(Response::new(pb::StopSpeakingResponse { stopped: true }))
     }
 
+    async fn prepare_voice(
+        &self,
+        req: Request<pb::PrepareVoiceRequest>,
+    ) -> Result<Response<pb::PrepareVoiceResponse>, Status> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("prepare {}", req.into_inner().source));
+        Ok(Response::new(pb::PrepareVoiceResponse {}))
+    }
+
     async fn get_cover_art(
         &self,
         _: Request<pb::GetCoverArtRequest>,
@@ -245,12 +256,14 @@ async fn speaks_and_stops_through_audio_manager() {
     until("connected", || s.status().audible).await;
     assert_eq!(s.status().detail, "audio-manager: Flite");
 
+    s.prepare();
     s.speak("Turn right onto US 36, US 281.");
     s.stop();
-    until("both calls", || calls.lock().unwrap().len() == 2).await;
+    until("the three calls", || calls.lock().unwrap().len() == 3).await;
     assert_eq!(
         *calls.lock().unwrap(),
         [
+            "prepare navigation",
             "speak navigation: Turn right onto US 36, US 281.",
             "stop navigation"
         ]

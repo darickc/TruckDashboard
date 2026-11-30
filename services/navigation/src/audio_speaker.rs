@@ -1,5 +1,7 @@
 //! Prompts through services/audio-manager (ADR-0039 decision 9, ADR-0040
-//! decisions 16 and 17): `Speak` and `StopSpeaking` in `f250.audio.v1`.
+//! decisions 16 and 17): `Speak` and `StopSpeaking` in `f250.audio.v1`, and
+//! `PrepareVoice` once a destination is set, which loads the natural voice
+//! (ADR-0048 amendment).
 //! audio-manager says the prompt (Flite), pauses the phone's music while it
 //! does, and resumes it after its hold.
 //!
@@ -33,6 +35,7 @@ const RETRY: Duration = Duration::from_secs(2);
 enum Request {
     Speak(String),
     Stop,
+    Prepare,
 }
 
 pub struct AudioManagerSpeaker {
@@ -72,6 +75,10 @@ impl Speaker for AudioManagerSpeaker {
 
     fn stop(&mut self) {
         let _ = self.requests.try_send(Request::Stop);
+    }
+
+    fn prepare(&mut self) {
+        let _ = self.requests.try_send(Request::Prepare);
     }
 
     fn status(&self) -> SpeakerStatus {
@@ -148,7 +155,7 @@ async fn run(endpoint: String, mut rx: mpsc::Receiver<Request>, status: Arc<Mute
                     Some(Request::Speak(text)) => {
                         eprintln!("[navigation] voice: not said (audio-manager not connected): {text}");
                     }
-                    Some(Request::Stop) => {}
+                    Some(Request::Stop | Request::Prepare) => {}
                 },
             }
         }
@@ -219,6 +226,18 @@ async fn session(
                     });
                     if let Ok(Err(e)) = tokio::time::timeout(CALL_TIMEOUT, call).await {
                         return Err(format!("StopSpeaking: {}", e.message()));
+                    }
+                }
+                Some(Request::Prepare) => {
+                    let call = client.prepare_voice(pb::PrepareVoiceRequest {
+                        source: SOURCE.to_string(),
+                    });
+                    match tokio::time::timeout(CALL_TIMEOUT, call).await {
+                        Ok(Ok(_)) => eprintln!("[navigation] voice: asked audio-manager to get ready"),
+                        // An older audio-manager: its first prompt wakes the voice.
+                        Ok(Err(e)) if e.code() == tonic::Code::Unimplemented => {}
+                        Ok(Err(e)) => return Err(format!("PrepareVoice: {}", e.message())),
+                        Err(_) => eprintln!("[navigation] voice: PrepareVoice timed out"),
                     }
                 }
             },

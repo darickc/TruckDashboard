@@ -455,7 +455,7 @@ ASTUB="$T/audio-manager"
 printf '#!/bin/sh\necho "$@"\n' >"$ASTUB"; chmod +x "$ASTUB"
 aud() { env -i PATH="$PATH" F250_AUDIO_BIN="$ASTUB" "$@" bash agl/rootfs/opt/f250/libexec/audio-start 2>/dev/null; }
 ABASE='--listen unix:/run/f250-audio/audio.sock --settings-file /var/lib/f250-audio/speakers.json --dsp-conf /run/f250-audio/speakers.conf --last-phone-file /var/lib/f250-audio/last-phone --volume-file /var/lib/f250-audio/volume.json'
-AVOICE='--voice-command /opt/f250/libexec/speak-prompt'
+AVOICE='--voice-command /opt/f250/libexec/speak-prompt --voice-wake /run/f250-audio/voice-wanted'
 ACOVER='--cover-art-file /run/f250-obex/cover-art'
 APB='--phonebook-file /run/f250-obex/phonebook.vcf'
 AKNOB='--knob'
@@ -524,6 +524,16 @@ piper|Turn left.\" ]]"
 check "speak-prompt: Flite when Piper fails, and says so" "[[ \"\$(F250_TTS_SOCK=$T/tts.sock F250_TTS_CLIENT=$T/tts-bad F250_TTS=$T/tts F250_PLAY=$T/play F250_AUDIO_RUN=$T/arun bash $SP 'Turn left.' 2>$T/sp.err)\" == \"--media-role Speech-High
 /usr/share/Voice/us/cmu_us_arctic_slt.htsvoice|Turn left.\" ]] && grep -q 'Piper failed; Flite instead' $T/sp.err"
 check "speak-prompt: no Piper service, no client run" "F250_TTS_SOCK=$T/no.sock F250_TTS_CLIENT=$T/none F250_TTS=$T/tts F250_PLAY=$T/play F250_AUDIO_RUN=$T/arun bash $SP 'Hi.' >/dev/null"
+echo "boot time (ADR-0053)"
+IMG_INC=agl/meta-f250/recipes-platform/images/agl-f250-base.inc
+check "boot: quiet on the kernel command line, no logo or cursor before the splash" "grep -qx 'CMDLINE:append = \" quiet logo.nologo vt.global_cursor_default=0\"' agl/meta-f250/recipes-bsp/bootfiles/rpi-cmdline.bbappend"
+check "boot: no U-Boot, outranking AGL's local.conf" "grep -qx 'RPI_USE_U_BOOT:forcevariable = \"0\"' agl/scripts/agl-build.sh"
+check "boot: the splash program is installed, not the portrait drop-ins" "grep -qx '    psplash-f250 \\\\' $IMG_INC && ! grep -q 'psplash-portrait-config \\\\' $IMG_INC && grep -qx 'SPLASH_IMAGES:raspberrypi5 = \"file://psplash-f250-img.png;outsuffix=f250\"' agl/meta-f250/recipes-core/psplash/psplash_%.bbappend"
+if python3 -c 'import PIL' 2>/dev/null; then
+  check "boot: the splash image is what tools/splash/make_splash.py draws" "python3 tools/splash/make_splash.py --check >/dev/null"
+else
+  echo "  skip: the splash image check (no Pillow)"
+fi
 echo "tts-start (ADR-0048, Piper)"
 TS=agl/rootfs/opt/f250/libexec/tts-start
 PX="$T/piper"; mkdir -p "$PX/lib" "$PX/share/espeak-ng-data" "$PX/voices"
@@ -537,7 +547,13 @@ check "tts-start: a voice by name or by path" "[[ \"\$(tts AUDIO_PIPER_VOICE=oth
 check "tts-start: a voice name with odd characters refuses to start" "! tts 'AUDIO_PIPER_VOICE=a;b' && ! tts 'AUDIO_PIPER_VOICE=\$(x)'"
 check "tts-start: its options exist in tts" "for o in prefix voice listen socket out; do grep -q \"^        \$o: \" services/tts/src/main.rs || exit 1; done"
 TU=agl/rootfs/etc/systemd/system/f250-tts.service
-check "tts unit: f250, its runtime dir, started with audio-manager (no [Install])" "grep -qx 'ExecStart=/opt/f250/libexec/tts-start' $TU && grep -qx 'User=f250' $TU && grep -qx 'EnvironmentFile=-/etc/default/f250' $TU && grep -qx 'RuntimeDirectory=f250-tts' $TU && grep -qx 'UMask=0007' $TU && ! grep -q '^\[Install\]' $TU && grep -q '^After=.*f250-tts.service' agl/rootfs/etc/systemd/system/f250-audio-manager.service && grep -q 'restart f250-calls-config.service f250-echo-cancel.service f250-tts.service' '$SETUP'"
+check "tts unit: f250, its runtime dir, not started at boot (no [Install])" "grep -qx 'ExecStart=/opt/f250/libexec/tts-start' $TU && grep -qx 'User=f250' $TU && grep -qx 'EnvironmentFile=-/etc/default/f250' $TU && grep -qx 'RuntimeDirectory=f250-tts' $TU && grep -qx 'UMask=0007' $TU && ! grep -q '^\[Install\]' $TU && ! grep -qE '^(Wants|After)=.*f250-tts.service' agl/rootfs/etc/systemd/system/f250-audio-manager.service && grep -q 'try-restart f250-tts.service' '$SETUP'"
+TP=agl/rootfs/etc/systemd/system/f250-tts.path
+# On demand (ADR-0048 amendment): audio-manager's wake file starts it; it
+# stays up, so a voice that is off (tts-start exits 0) doesn't start again
+# and again while the file is there.
+check "tts on demand: the path unit watches audio-manager's wake file" "grep -qx 'PathExists=/run/f250-audio/voice-wanted' $TP && grep -qx 'Unit=f250-tts.service' $TP && ! grep -q '^\[Install\]' $TP && grep -q '^Wants=.*f250-tts.path' agl/rootfs/etc/systemd/system/f250-audio-manager.service && grep -qx 'RemainAfterExit=yes' $TU && grep -q -- '--voice-wake /run/f250-audio/voice-wanted' agl/rootfs/opt/f250/libexec/audio-start && grep -q 'RuntimeDirectory=f250-audio' agl/rootfs/etc/systemd/system/f250-audio-manager.service"
+check "tts on demand: navigation asks for the voice, audio-manager answers" "grep -q 'rpc PrepareVoice' shared/proto/f250/audio/v1/audio.proto && grep -q 'fn prepare_voice' services/audio-manager/src/server.rs && grep -q 'prepare_voice(pb::PrepareVoiceRequest' services/navigation/src/audio_speaker.rs"
 for line in 'NoNewPrivileges=yes' 'ProtectSystem=strict' 'PrivateNetwork=yes' 'PrivateDevices=yes' 'MemoryDenyWriteExecute=yes' 'RestrictAddressFamilies=AF_UNIX' 'CapabilityBoundingSet='; do
   check "tts unit: $line" "grep -qxF '$line' $TU"
 done
@@ -768,7 +784,7 @@ check "usb-export: stage1 installs, enables and restarts it" "grep -q 'f250-usb-
 AM=$U/f250-audio-manager.service
 check "audio-manager: starts via its wrapper, watchdog" "grep -qx 'ExecStart=/opt/f250/libexec/audio-start' $AM && grep -qx 'EnvironmentFile=-/etc/default/f250' $AM && grep -qx 'Type=notify' $AM && grep -qx 'WatchdogSec=30' $AM"
 check "audio-manager: f250, its socket and settings directories (group f250)" "grep -qx 'User=f250' $AM && grep -qx 'Group=f250' $AM && grep -qx 'UMask=0007' $AM && grep -qx 'RuntimeDirectory=f250-audio' $AM && grep -qx 'RuntimeDirectoryMode=0750' $AM && grep -qx 'StateDirectory=f250-audio' $AM && grep -q 'F250_AUDIO_SOCK:-/run/f250-audio/audio.sock' agl/rootfs/opt/f250/libexec/audio-start && grep -q 'F250_AUDIO_STATE:-/var/lib/f250-audio' agl/rootfs/opt/f250/libexec/audio-start"
-check "audio-manager: the system PipeWire (group pipewire, its runtime dir)" "grep -qx 'SupplementaryGroups=pipewire input' $AM && grep -qx 'Environment=PIPEWIRE_RUNTIME_DIR=/run/pipewire' $AM && ! grep -q '^PrivateUsers=' $AM && grep -qx 'Wants=bluetooth.service pipewire.socket f250-obexd.service f250-calls-config.service f250-echo-cancel.service f250-tts.service' $AM"
+check "audio-manager: the system PipeWire (group pipewire, its runtime dir)" "grep -qx 'SupplementaryGroups=pipewire input' $AM && grep -qx 'Environment=PIPEWIRE_RUNTIME_DIR=/run/pipewire' $AM && ! grep -q '^PrivateUsers=' $AM && grep -qx 'Wants=bluetooth.service pipewire.socket f250-obexd.service f250-calls-config.service f250-echo-cancel.service f250-tts.path' $AM"
 OB=$U/f250-obexd.service
 check "obexd (ADR-0042): system bus, user f250, no servers, its own run dir" "grep -qx 'ExecStart=/usr/libexec/bluetooth/obexd --system-bus --nodetach --plugin=bluetooth,opp --root=/run/f250-obex/root' $OB && grep -qx 'User=f250' $OB && grep -qx 'BusName=org.bluez.obex' $OB && grep -qx 'RuntimeDirectory=f250-obex f250-obex/root' $OB && grep -q 'F250_OBEX_RUN:-/run/f250-obex}/cover-art' agl/rootfs/opt/f250/libexec/audio-start"
 check "obexd: Bluetooth and unix sockets only, no capabilities" "grep -qx 'RestrictAddressFamilies=AF_UNIX AF_BLUETOOTH' $OB && grep -qx 'CapabilityBoundingSet=' $OB && grep -qx 'NoNewPrivileges=yes' $OB && grep -qx 'ProtectSystem=strict' $OB && ! grep -q '^PrivateNetwork=' $OB"

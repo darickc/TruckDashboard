@@ -1,10 +1,17 @@
 # The spoken directions' voice (ADR-0048): `tts serve` keeps a Piper voice
 # loaded (about 1.4 s to load on the Pi 5, then about a quarter of the
 # speech's length to say it) and answers speak-prompt on
-# /run/f250-tts/tts.sock with a WAV for each prompt. Started by
-# f250-audio-manager.service; it exits at once, doing nothing, when
-# AUDIO_PIPER_VOICE=none or Piper isn't installed, and speak-prompt uses
-# Flite.
+# /run/f250-tts/tts.sock with a WAV for each prompt. tts-start exits at once,
+# doing nothing, when AUDIO_PIPER_VOICE=none or Piper isn't installed, and
+# speak-prompt uses Flite.
+#
+# Not started at boot (ADR-0048 amendment): reading the voice (about 100 MB)
+# slowed the dashboard's start, and only spoken directions use it.
+# f250-tts.path starts it when audio-manager creates
+# /run/f250-audio/voice-wanted: when navigation has a destination
+# (PrepareVoice) or a prompt comes. Once started it stays up until shutdown.
+# RemainAfterExit: when tts-start exits 0 (voice off), the unit stays
+# "active", so the path unit doesn't start it again while the file is there.
 #
 # The socket is created only once the voice is loaded (mode 0770 from
 # UMask, in a 0750 directory, both user f250): audio-manager, also f250,
@@ -23,6 +30,7 @@ User=f250
 Group=f250
 EnvironmentFile=-/etc/default/f250
 ExecStart=/opt/f250/libexec/tts-start
+RemainAfterExit=yes
 Restart=on-failure
 RestartSec=5
 UMask=0007

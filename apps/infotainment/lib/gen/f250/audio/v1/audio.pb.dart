@@ -3113,6 +3113,107 @@ class StopSpeakingResponse extends $pb.GeneratedMessage {
   void clearStopped() => $_clearField(1);
 }
 
+class PrepareVoiceRequest extends $pb.GeneratedMessage {
+  factory PrepareVoiceRequest({
+    $core.String? source,
+  }) {
+    final result = PrepareVoiceRequest._();
+    if (source != null) result.source = source;
+    return result;
+  }
+
+  PrepareVoiceRequest._();
+
+  factory PrepareVoiceRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PrepareVoiceRequest()..mergeFromBuffer(data, registry);
+  factory PrepareVoiceRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PrepareVoiceRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PrepareVoiceRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'f250.audio.v1'),
+      createEmptyInstance: PrepareVoiceRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'source')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PrepareVoiceRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PrepareVoiceRequest copyWith(void Function(PrepareVoiceRequest) updates) =>
+      super.copyWith((message) => updates(message as PrepareVoiceRequest))
+          as PrepareVoiceRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use PrepareVoiceRequest() / PrepareVoiceRequest.new instead')
+  static PrepareVoiceRequest create() => PrepareVoiceRequest._();
+  static $pb.GeneratedMessage $_createMessage() => PrepareVoiceRequest._();
+  @$core.override
+  PrepareVoiceRequest createEmptyInstance() => PrepareVoiceRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PrepareVoiceRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PrepareVoiceRequest>(
+          PrepareVoiceRequest.$_createMessage);
+  static PrepareVoiceRequest? _defaultInstance;
+
+  /// Who asked ("navigation"), for the log.
+  @$pb.TagNumber(1)
+  $core.String get source => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set source($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSource() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSource() => $_clearField(1);
+}
+
+class PrepareVoiceResponse extends $pb.GeneratedMessage {
+  factory PrepareVoiceResponse() => PrepareVoiceResponse._();
+
+  PrepareVoiceResponse._();
+
+  factory PrepareVoiceResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PrepareVoiceResponse()..mergeFromBuffer(data, registry);
+  factory PrepareVoiceResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PrepareVoiceResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PrepareVoiceResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'f250.audio.v1'),
+      createEmptyInstance: PrepareVoiceResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PrepareVoiceResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PrepareVoiceResponse copyWith(void Function(PrepareVoiceResponse) updates) =>
+      super.copyWith((message) => updates(message as PrepareVoiceResponse))
+          as PrepareVoiceResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PrepareVoiceResponse() / PrepareVoiceResponse.new instead')
+  static PrepareVoiceResponse create() => PrepareVoiceResponse._();
+  static $pb.GeneratedMessage $_createMessage() => PrepareVoiceResponse._();
+  @$core.override
+  PrepareVoiceResponse createEmptyInstance() => PrepareVoiceResponse._();
+  @$core.pragma('dart2js:noInline')
+  static PrepareVoiceResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PrepareVoiceResponse>(
+          PrepareVoiceResponse.$_createMessage);
+  static PrepareVoiceResponse? _defaultInstance;
+}
+
 class GetCoverArtRequest extends $pb.GeneratedMessage {
   factory GetCoverArtRequest({
     $core.String? id,
