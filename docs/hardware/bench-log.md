@@ -4123,3 +4123,50 @@ uinput virtual touchscreen (800×480, `INPUT_PROP_DIRECT`):
 Not checked: a finger on the real panel (the virtual device goes the same
 way through the compositor and the reader), reverse from the truck's 230
 frame (no CAN adapter on the bench), and the H.264 image build itself.
+
+## 2026-11-29 — Boot time: `quiet`, U-Boot, the SD card [BENCH]
+
+The AGL card on the bench Pi (images of `47eeb90`'s software, recording off,
+both cameras and the NVMe plugged in). Each figure is from one boot,
+measured with `systemd-analyze` and the boot's journal; "dashboard" is
+flutter-auto's first accessibility tree, just after its first frame. "Before
+Linux" is the previous boot's last journal entry to this kernel's start
+(clock-synced), so it holds the end of shutdown as well as the bootloader.
+
+| Boot | Before Linux | Units start | Compositor ready | Dashboard |
+|---|---|---|---|---|
+| As it was (a power-on, then a reboot) | — / 9.4 s | 4.5 / 4.6 s | 11.8 / 12.0 s | 13.3 / 13.3 s |
+| `quiet` added to `cmdline.txt` (two reboots) | 9.4 / 9.0 s | 2.1 / 2.1 s | 7.9 / 7.6 s | 9.9 / 8.8 s |
+| `quiet`, and the firmware starts `Image` itself (`tryboot`, no U-Boot) | 8.6 s | 2.1 s | 7.3 s | 8.6 s |
+
+- **The console was the biggest cost.** `console=serial0,115200` without
+  `quiet`: every kernel and systemd status line goes out the serial port,
+  and from 2.4 s to 4.5 s systemd logged one line about every 40 ms.
+  `quiet` brought the dashboard 3.4–4.5 s sooner. Left on the bench card
+  (backup `/boot/cmdline.txt.pre-quiet-20261129`); the image doesn't have it.
+- **U-Boot costs about 0.8 s** (one boot). `/boot/tryboot.txt` is
+  `config.txt` plus `kernel=Image`; `systemctl reboot
+  --reboot-argument="0 tryboot"` booted it once (`chosen/bootloader/tryboot`
+  1), and every later boot uses `config.txt` again. So the Pi 5 firmware
+  boots AGL's kernel without U-Boot, which is what booting from NVMe needs
+  ([NVMe on the Pi 5](compatibility-matrix.md#nvme-on-the-pi-5-agl-2201)).
+  `tryboot.txt` is left on the card.
+- **The bootloader's own time isn't known.** 8.6–9.4 s from the last journal
+  entry to the kernel includes the end of shutdown (unmount, sync); a ping
+  trace can't split them (the network stops 1.2 s before the journal does).
+  Needs a stopwatch on a power-on or the bootloader's UART log
+  (`BOOT_UART=1` is set). EEPROM config, from the `rmem4` nvmem device:
+  `BOOT_UART=1`, `POWER_OFF_ON_HALT=0`, `BOOT_ORDER=0xf461` (SD first),
+  `PSU_MAX_CURRENT=5000`. U-Boot: `bootdelay=-2`, `boot_targets=mmc usb pxe
+  dhcp`.
+- **The SD card is busy all through the boot.** 79 s after a `quiet` boot,
+  `mmcblk0` had served 294 MB with 35.8 s of summed read time; `nvme0n1`
+  242 MB in 2.1 s. `dd` with `iflag=direct`: the card (7.3 GB "USDU1",
+  SDR104) 92 MB/s at 4 MiB and 10 MB/s at 4 KiB; the NVMe 440 MB/s and
+  186 MB/s. The largest reader at boot: `tts` (piper, 107 MB resident),
+  started alongside the dashboard. Not measured: the boot with the root
+  filesystem on the NVMe.
+- **No boot splash.** `psplash-start.service` is skipped
+  (`ConditionFileIsExecutable=/usr/bin/psplash`): the image's `psplash`
+  package has only `psplash-systemd` and `psplash-write`, so the screen
+  stays dark until the compositor.
