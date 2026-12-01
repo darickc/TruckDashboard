@@ -396,6 +396,7 @@ root partition on the NVMe (it holds one data partition), a `cmdline.txt`
 that names it (today `root=/dev/mmcblk0p2`), and an EEPROM boot order that
 tries the NVMe first. Repartitioning the drive is the owner's decision
 ([matrix](../hardware/compatibility-matrix.md#nvme-on-the-pi-5-agl-2201)).
+The proposal, with updates in the truck: [ADR-0056](../architecture/adr/0056-nvme-boot-and-updates.md).
 
 ## 6. Fallback: is it the hardware or AGL?
 
