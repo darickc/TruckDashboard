@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/settings.dart';
+import '../../core/wall_clock.dart';
 import '../../display/display_state.dart';
 import '../../model/units.dart';
 import '../app_scope.dart';
@@ -205,6 +206,14 @@ class DisplaySettings extends StatelessWidget {
                             : p.textDim,
                       ),
                     ),
+                  ValueListenableBuilder(
+                    valueListenable: AppScope.of(context).wallClock,
+                    builder: (context, zone, _) => Text(
+                      describeZone(zone),
+                      key: const ValueKey('display-time-zone'),
+                      style: dim,
+                    ),
+                  ),
                   if (backlight != null)
                     Text(
                       backlight,

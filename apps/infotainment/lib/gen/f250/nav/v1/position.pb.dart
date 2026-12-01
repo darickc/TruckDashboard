@@ -179,6 +179,7 @@ class Position extends $pb.GeneratedMessage {
     $core.String? source,
     $core.bool? simulated,
     $core.String? detail,
+    TimeZone? timeZone,
   }) {
     final result = Position._();
     if (status != null) result.status = status;
@@ -190,6 +191,7 @@ class Position extends $pb.GeneratedMessage {
     if (source != null) result.source = source;
     if (simulated != null) result.simulated = simulated;
     if (detail != null) result.detail = detail;
+    if (timeZone != null) result.timeZone = timeZone;
     return result;
   }
 
@@ -220,6 +222,8 @@ class Position extends $pb.GeneratedMessage {
     ..aOS(7, _omitFieldNames ? '' : 'source')
     ..aOB(8, _omitFieldNames ? '' : 'simulated')
     ..aOS(9, _omitFieldNames ? '' : 'detail')
+    ..aOM<TimeZone>(10, _omitFieldNames ? '' : 'timeZone',
+        subBuilder: TimeZone.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -331,6 +335,115 @@ class Position extends $pb.GeneratedMessage {
   $core.bool hasDetail() => $_has(8);
   @$pb.TagNumber(9)
   void clearDetail() => $_clearField(9);
+
+  /// The local time zone where the truck is (ADR-0055), for the dashboard's
+  /// clock. Absent until a real receiver has had a fix (then the head unit's
+  /// own zone applies); a simulated position never sets it.
+  @$pb.TagNumber(10)
+  TimeZone get timeZone => $_getN(9);
+  @$pb.TagNumber(10)
+  set timeZone(TimeZone value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasTimeZone() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearTimeZone() => $_clearField(10);
+  @$pb.TagNumber(10)
+  TimeZone ensureTimeZone() => $_ensure(9);
+}
+
+class TimeZone extends $pb.GeneratedMessage {
+  factory TimeZone({
+    $core.String? name,
+    $core.int? utcOffsetS,
+    $core.String? abbreviation,
+    TimeZoneSource? source,
+  }) {
+    final result = TimeZone._();
+    if (name != null) result.name = name;
+    if (utcOffsetS != null) result.utcOffsetS = utcOffsetS;
+    if (abbreviation != null) result.abbreviation = abbreviation;
+    if (source != null) result.source = source;
+    return result;
+  }
+
+  TimeZone._();
+
+  factory TimeZone.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TimeZone()..mergeFromBuffer(data, registry);
+  factory TimeZone.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TimeZone()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TimeZone',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'f250.nav.v1'),
+      createEmptyInstance: TimeZone.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aI(2, _omitFieldNames ? '' : 'utcOffsetS')
+    ..aOS(3, _omitFieldNames ? '' : 'abbreviation')
+    ..aE<TimeZoneSource>(4, _omitFieldNames ? '' : 'source',
+        enumValues: TimeZoneSource.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TimeZone clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TimeZone copyWith(void Function(TimeZone) updates) =>
+      super.copyWith((message) => updates(message as TimeZone)) as TimeZone;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TimeZone() / TimeZone.new instead')
+  static TimeZone create() => TimeZone._();
+  static $pb.GeneratedMessage $_createMessage() => TimeZone._();
+  @$core.override
+  TimeZone createEmptyInstance() => TimeZone._();
+  @$core.pragma('dart2js:noInline')
+  static TimeZone getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TimeZone>(TimeZone.$_createMessage);
+  static TimeZone? _defaultInstance;
+
+  /// IANA name: "America/Boise".
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+
+  /// Its offset from UTC now, daylight saving included: -25200 for MST.
+  @$pb.TagNumber(2)
+  $core.int get utcOffsetS => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set utcOffsetS($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUtcOffsetS() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUtcOffsetS() => $_clearField(2);
+
+  /// "MST", "MDT"; may be empty.
+  @$pb.TagNumber(3)
+  $core.String get abbreviation => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set abbreviation($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAbbreviation() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAbbreviation() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  TimeZoneSource get source => $_getN(3);
+  @$pb.TagNumber(4)
+  set source(TimeZoneSource value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSource() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSource() => $_clearField(4);
 }
 
 class WatchPositionRequest extends $pb.GeneratedMessage {

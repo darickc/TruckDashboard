@@ -25,6 +25,7 @@ use navigation::search::Searcher;
 use navigation::server::{self, Api, RoutingApi};
 use navigation::sim::{self, SimConfig};
 use navigation::source::{self, GpsdConfig};
+use navigation::timezone::{Tzf, ZoneTracker};
 use navigation::valhalla::{self, Costing, TruckOptions, ValhallaCli};
 use navigation::voice::{CommandSpeaker, LogSpeaker, Speaker, Units, Voice, VoiceConfig};
 use tokio::sync::{mpsc, watch};
@@ -111,9 +112,10 @@ struct Args {
     /// Arrived within this many metres of the destination. An example.
     #[arg(long, default_value_t = 40.0)]
     arrive_m: f64,
-    /// Saved places (places.json), the voice's mute setting (voice.json)
-    /// and the destination to resume after a restart (route.json) go here:
-    /// on the data drive (ADR-0040, ADR-0054).
+    /// Saved places (places.json), the voice's mute setting (voice.json),
+    /// the destination to resume after a restart (route.json) and the last
+    /// time zone (timezone.json) go here: on the data drive (ADR-0040,
+    /// ADR-0054, ADR-0055).
     #[arg(
         long,
         default_value = "/var/lib/f250/storage/navigation",
@@ -131,6 +133,11 @@ struct Args {
     /// dropped. An example: a stop for gas or a night on the road.
     #[arg(long, default_value_t = 24)]
     resume_within_h: u64,
+    /// A time zone different from the clock's must hold this long on
+    /// current fixes before the clock follows it (ADR-0055), so a road along
+    /// a zone line doesn't flip it. An example.
+    #[arg(long, default_value_t = 60)]
+    time_zone_confirm_s: u64,
     /// audio-manager's API (unix:PATH or tcp:HOST:PORT): it says the
     /// prompts and pauses the music while they are spoken (ADR-0039,
     /// ADR-0040).
@@ -200,13 +207,44 @@ async fn main() -> ExitCode {
         format!("gpsd at {}", args.gpsd)
     };
 
+    // Saved places and the mute setting: on the data drive when it is
+    // mounted, else on the SD card, saying so (ADR-0040).
+    let location = places::choose_location(
+        &args.places_dir.join("places.json"),
+        args.places_drive.as_deref(),
+        &args.places_fallback_dir.join("places.json"),
+        places::is_mount_point,
+    );
+    let state_dir = location
+        .file
+        .parent()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| args.places_dir.clone());
+    eprintln!(
+        "[navigation] saved places in {} ({})",
+        location.file.display(),
+        location.described
+    );
     let (out, position) = watch::channel(pb::Position::default());
     let cfg = PublisherConfig {
         stale_after: Duration::from_millis(args.stale_after_ms),
         simulated: args.simulate,
         tick: publisher::TICK,
     };
-    tokio::spawn(publisher::run(cfg, events_rx, out, Some(heartbeat)));
+    // The local time zone for the dashboard's clock, from a real receiver's
+    // fix (ADR-0055), kept next to the places.
+    let zones = ZoneTracker::new(
+        Box::new(Tzf::new()),
+        Duration::from_secs(args.time_zone_confirm_s),
+        Some(state_dir.join("timezone.json")),
+    );
+    tokio::spawn(publisher::run(
+        cfg,
+        events_rx,
+        out,
+        Some(heartbeat),
+        Some(zones),
+    ));
 
     let costing = match args.costing.as_str() {
         "truck" => Costing::Truck(TruckOptions {
@@ -306,24 +344,6 @@ async fn main() -> ExitCode {
         units,
         ..GuideConfig::default()
     };
-    // Saved places and the mute setting: on the data drive when it is
-    // mounted, else on the SD card, saying so (ADR-0040).
-    let location = places::choose_location(
-        &args.places_dir.join("places.json"),
-        args.places_drive.as_deref(),
-        &args.places_fallback_dir.join("places.json"),
-        places::is_mount_point,
-    );
-    let state_dir = location
-        .file
-        .parent()
-        .map(PathBuf::from)
-        .unwrap_or_else(|| args.places_dir.clone());
-    eprintln!(
-        "[navigation] saved places in {} ({})",
-        location.file.display(),
-        location.described
-    );
     let saved = Places::open(location);
     if !saved.problem().is_empty() {
         eprintln!("[navigation] {}", saved.problem());

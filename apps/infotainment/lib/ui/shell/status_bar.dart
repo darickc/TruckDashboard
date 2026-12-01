@@ -102,13 +102,13 @@ class StatusBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([s.store, s.cameras.status, s.map.update]),
+      listenable: Listenable.merge([s.store, s.cameras.status, s.map.update, s.wallClock]),
       builder: (context, _) {
         final p = Palette.of(context);
         final link = s.store.link;
         final source = s.store.source;
         final now = DateTime.now();
-        final clock = formatClock(now);
+        final clock = formatClock(s.wallClock.now());
         final rec = _recordingChip(s.cameras.status.value, p);
         // The two sides share what the centre leaves equally, so the centre
         // is on the panel's centre line. Chips are Flexible and ellipsize

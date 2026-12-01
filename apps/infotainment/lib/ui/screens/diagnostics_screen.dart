@@ -299,7 +299,7 @@ class _EventList extends StatelessWidget {
             EventSeverity.advisory => p.advisory,
             EventSeverity.info => p.textDim,
           };
-          final t = e.wallTime;
+          final t = AppScope.of(context).wallClock.local(e.wallTime);
           final stamp = '${t.hour.toString().padLeft(2, '0')}:'
               '${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
           return Row(children: [

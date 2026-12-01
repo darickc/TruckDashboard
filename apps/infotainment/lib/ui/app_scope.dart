@@ -8,6 +8,7 @@ import '../config/app_config.dart';
 import '../core/power.dart';
 import '../core/settings.dart';
 import '../core/system_info.dart';
+import '../core/wall_clock.dart';
 import '../data/gateway_connection.dart';
 import '../data/simulation_controller.dart';
 import '../display/display_state.dart';
@@ -29,7 +30,17 @@ import 'banner_alerts.dart';
 ///
 /// `recordings` (copying recordings to a USB stick, ADR-0037) is opened from
 /// Cameras and `diagnostics` from Settings, not Home.
-enum AppScreen { home, gauges, media, navigation, cameras, settings, diagnostics, recordings, phones }
+enum AppScreen {
+  home,
+  gauges,
+  media,
+  navigation,
+  cameras,
+  settings,
+  diagnostics,
+  recordings,
+  phones,
+}
 
 /// The Phone screen's views (ADR-0045 phase 2): the phone's contacts, its
 /// recent calls, a keypad (only when stopped), and the paired phones.
@@ -37,7 +48,8 @@ enum PhoneTab { contacts, recent, keypad, phones }
 
 /// Which screen is showing, and the way back to Home: a stack whose bottom is
 /// always Home. Back pops one screen; Home clears the stack.
-class ScreenHistory extends ChangeNotifier implements ValueListenable<AppScreen> {
+class ScreenHistory extends ChangeNotifier
+    implements ValueListenable<AppScreen> {
   final _stack = [AppScreen.home];
 
   /// The screen showing.
@@ -48,7 +60,8 @@ class ScreenHistory extends ChangeNotifier implements ValueListenable<AppScreen>
   List<AppScreen> get stack => List.unmodifiable(_stack);
 
   /// The screen Back returns to, or null on Home.
-  AppScreen? get previous => _stack.length > 1 ? _stack[_stack.length - 2] : null;
+  AppScreen? get previous =>
+      _stack.length > 1 ? _stack[_stack.length - 2] : null;
 
   /// Opens [screen] on top of the one showing, so Back returns to it.
   /// Opening Home, or the screen already showing, doesn't stack.
@@ -104,24 +117,28 @@ class AppServices {
     SystemInfo? systemInfo,
     this.power = const NoPowerControl(),
     this.refreshPeriod = const Duration(milliseconds: 250),
-  })  : cameras = cameras ?? SimulatedCameraSource(),
-        display = display ?? SimulatedDisplaySource(),
-        switchSource = switchSource ?? SimulatedSwitchSource(),
-        position = position ?? SimulatedPositionSource(autoRun: false),
-        route = route ?? UnavailableRouteSource(),
-        search = search ?? const UnavailableSearchSource(),
-        places = places ?? UnavailablePlacesSource(),
-        map = map ?? OfflineMap.none(),
-        exports = exports ?? SimulatedExportSource(),
-        audio = audio ?? SimulatedAudioSource(autoRun: false),
-        wifi = wifi ?? UnavailableWifiSource(),
-        onlineMap = onlineMap ?? UnavailableOnlineMapSource(),
-        systemInfo = systemInfo ?? SystemInfo.forPlatform(),
-        assert((simulation == null) != (gateway == null), 'exactly one data source');
+  }) : cameras = cameras ?? SimulatedCameraSource(),
+       display = display ?? SimulatedDisplaySource(),
+       switchSource = switchSource ?? SimulatedSwitchSource(),
+       position = position ?? SimulatedPositionSource(autoRun: false),
+       route = route ?? UnavailableRouteSource(),
+       search = search ?? const UnavailableSearchSource(),
+       places = places ?? UnavailablePlacesSource(),
+       map = map ?? OfflineMap.none(),
+       exports = exports ?? SimulatedExportSource(),
+       audio = audio ?? SimulatedAudioSource(autoRun: false),
+       wifi = wifi ?? UnavailableWifiSource(),
+       onlineMap = onlineMap ?? UnavailableOnlineMapSource(),
+       systemInfo = systemInfo ?? SystemInfo.forPlatform(),
+       assert(
+         (simulation == null) != (gateway == null),
+         'exactly one data source',
+       );
 
   final TelemetryStore store;
   final AppSettings settings;
   final AppConfig config;
+
   /// In-app simulator (Phase 2 / browser preview), or null.
   final SimulationController? simulation;
 
@@ -150,6 +167,10 @@ class AppServices {
   /// The truck's position: services/navigation (Phase 6.4, ADR-0030), or a
   /// simulated receiver.
   final PositionSource position;
+
+  /// The time the dashboard shows: in the zone of the truck's position
+  /// (ADR-0055), else the head unit's own.
+  late final WallClock wallClock = WallClock.following(position.status);
 
   /// Routing and guidance: services/navigation with Valhalla (Phase 6.5.2,
   /// ADR-0035), or unavailable without it.

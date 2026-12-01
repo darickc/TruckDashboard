@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../core/clock.dart';
+import '../core/wall_clock.dart';
 
 /// The truck's position as services/navigation reports it (f250.nav.v1,
 /// ADR-0030). The dashboard never talks to gpsd.
@@ -54,6 +55,7 @@ class PositionReport {
     this.source = '',
     this.simulated = false,
     this.detail = '',
+    this.timeZone,
   });
 
   final FixStatus status;
@@ -72,6 +74,10 @@ class PositionReport {
   /// Never the truck's real position.
   final bool simulated;
   final String detail;
+
+  /// The local time zone where the truck is (ADR-0055); null until a real
+  /// receiver has had a fix.
+  final LocalZone? timeZone;
 }
 
 /// What the screen shows: the link to navigation and its last report.

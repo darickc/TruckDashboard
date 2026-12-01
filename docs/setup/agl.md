@@ -234,8 +234,9 @@ gateway. With the ignition off, or on the bench, it stays listen-only.
 [linux-build-host.md](linux-build-host.md)); earlier ones show UTC. On a card
 already flashed: `timedatectl set-timezone America/Boise`, then
 `systemctl restart f250-dashboard` (it reads the zone when it starts). Only
-the dashboard shows local time; logs, recordings and the RTC stay in UTC. It
-doesn't follow the truck into another zone.
+the dashboard shows local time; logs, recordings and the RTC stay in UTC.
+Once the GPS receiver has a fix, the dashboard's clock follows the zone the
+truck is in instead (ADR-0055); this zone is the fallback before that.
 
 `f250-can` is `tools/pi/can.sh`; everything in [can.md](can.md) applies, run
 as root on the Pi (no `sudo` on AGL). The firmware `flash` command needs

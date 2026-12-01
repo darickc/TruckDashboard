@@ -36,6 +36,21 @@ final $typed_data.Uint8List fixStatusDescriptor = $convert.base64Decode(
     'RUNFSVZFUl9TSUxFTlQQAxIVChFGSVhfU1RBVFVTX05PX0ZJWBAEEhUKEUZJWF9TVEFUVVNfRk'
     'lYXzJEEAUSFQoRRklYX1NUQVRVU19GSVhfM0QQBg==');
 
+@$core.Deprecated('Use timeZoneSourceDescriptor instead')
+const TimeZoneSource$json = {
+  '1': 'TimeZoneSource',
+  '2': [
+    {'1': 'TIME_ZONE_SOURCE_UNSPECIFIED', '2': 0},
+    {'1': 'TIME_ZONE_SOURCE_GPS', '2': 1},
+    {'1': 'TIME_ZONE_SOURCE_KEPT', '2': 2},
+  ],
+};
+
+/// Descriptor for `TimeZoneSource`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List timeZoneSourceDescriptor = $convert.base64Decode(
+    'Cg5UaW1lWm9uZVNvdXJjZRIgChxUSU1FX1pPTkVfU09VUkNFX1VOU1BFQ0lGSUVEEAASGAoUVE'
+    'lNRV9aT05FX1NPVVJDRV9HUFMQARIZChVUSU1FX1pPTkVfU09VUkNFX0tFUFQQAg==');
+
 @$core.Deprecated('Use fixDescriptor instead')
 const Fix$json = {
   '1': 'Fix',
@@ -144,6 +159,14 @@ const Position$json = {
     {'1': 'source', '3': 7, '4': 1, '5': 9, '10': 'source'},
     {'1': 'simulated', '3': 8, '4': 1, '5': 8, '10': 'simulated'},
     {'1': 'detail', '3': 9, '4': 1, '5': 9, '10': 'detail'},
+    {
+      '1': 'time_zone',
+      '3': 10,
+      '4': 1,
+      '5': 11,
+      '6': '.f250.nav.v1.TimeZone',
+      '10': 'timeZone'
+    },
   ],
   '8': [
     {'1': '_satellites_used'},
@@ -159,7 +182,32 @@ final $typed_data.Uint8List positionDescriptor = $convert.base64Decode(
     'xsaXRlc191c2VkGAUgASgNSABSDnNhdGVsbGl0ZXNVc2VkiAEBEjIKEnNhdGVsbGl0ZXNfdmlz'
     'aWJsZRgGIAEoDUgBUhFzYXRlbGxpdGVzVmlzaWJsZYgBARIWCgZzb3VyY2UYByABKAlSBnNvdX'
     'JjZRIcCglzaW11bGF0ZWQYCCABKAhSCXNpbXVsYXRlZBIWCgZkZXRhaWwYCSABKAlSBmRldGFp'
-    'bEISChBfc2F0ZWxsaXRlc191c2VkQhUKE19zYXRlbGxpdGVzX3Zpc2libGU=');
+    'bBIyCgl0aW1lX3pvbmUYCiABKAsyFS5mMjUwLm5hdi52MS5UaW1lWm9uZVIIdGltZVpvbmVCEg'
+    'oQX3NhdGVsbGl0ZXNfdXNlZEIVChNfc2F0ZWxsaXRlc192aXNpYmxl');
+
+@$core.Deprecated('Use timeZoneDescriptor instead')
+const TimeZone$json = {
+  '1': 'TimeZone',
+  '2': [
+    {'1': 'name', '3': 1, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'utc_offset_s', '3': 2, '4': 1, '5': 5, '10': 'utcOffsetS'},
+    {'1': 'abbreviation', '3': 3, '4': 1, '5': 9, '10': 'abbreviation'},
+    {
+      '1': 'source',
+      '3': 4,
+      '4': 1,
+      '5': 14,
+      '6': '.f250.nav.v1.TimeZoneSource',
+      '10': 'source'
+    },
+  ],
+};
+
+/// Descriptor for `TimeZone`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List timeZoneDescriptor = $convert.base64Decode(
+    'CghUaW1lWm9uZRISCgRuYW1lGAEgASgJUgRuYW1lEiAKDHV0Y19vZmZzZXRfcxgCIAEoBVIKdX'
+    'RjT2Zmc2V0UxIiCgxhYmJyZXZpYXRpb24YAyABKAlSDGFiYnJldmlhdGlvbhIzCgZzb3VyY2UY'
+    'BCABKA4yGy5mMjUwLm5hdi52MS5UaW1lWm9uZVNvdXJjZVIGc291cmNl');
 
 @$core.Deprecated('Use watchPositionRequestDescriptor instead')
 const WatchPositionRequest$json = {

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:grpc/grpc.dart';
 
 import '../core/clock.dart';
+import '../core/wall_clock.dart';
 import '../data/gateway_connection.dart';
 import '../gen/f250/nav/v1/position.pbgrpc.dart' as pb;
 import 'position_state.dart';
@@ -133,5 +134,13 @@ PositionReport reportFromPb(pb.Position p, Duration receivedAt) {
     source: p.source,
     simulated: p.simulated,
     detail: p.detail,
+    timeZone: p.hasTimeZone() && p.timeZone.name.isNotEmpty
+        ? LocalZone(
+            name: p.timeZone.name,
+            offset: Duration(seconds: p.timeZone.utcOffsetS),
+            abbreviation: p.timeZone.abbreviation,
+            fromGps: p.timeZone.source != pb.TimeZoneSource.TIME_ZONE_SOURCE_KEPT,
+          )
+        : null,
   );
 }

@@ -277,7 +277,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     final timed = run.where((r) => r.wallTime != null);
     final when = timed.isEmpty
         ? 'time unknown (clock not synchronized)'
-        : formatDay(timed.first.wallTime!);
+        : formatDay(AppScope.of(context).wallClock.local(timed.first.wallTime!));
     final choice = _selection.runChoice(boot);
     final choosable = run.any((r) => !r.beingWritten);
     final bytes = run.fold(0, (a, r) => a + r.bytes);
@@ -337,7 +337,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     return TapTarget(
       key: ValueKey('rec-${r.key}'),
       label:
-          '${r.camera} recording ${r.wallTime == null ? 'number ${r.seq}' : formatTime(r.wallTime!)}'
+          '${r.camera} recording ${r.wallTime == null ? 'number ${r.seq}' : formatTime(AppScope.of(context).wallClock.local(r.wallTime!))}'
           '${chosen ? ', chosen' : ''}',
       selected: chosen,
       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -363,7 +363,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
           ),
           Expanded(
             child: Text(
-              r.wallTime == null ? '#${r.seq} · no time' : formatTime(r.wallTime!),
+              r.wallTime == null ? '#${r.seq} · no time' : formatTime(AppScope.of(context).wallClock.local(r.wallTime!)),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 16, color: color),
@@ -799,15 +799,13 @@ const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-/// `Thu 12 Nov`, in the head unit's time zone.
-String formatDay(DateTime t) {
-  final l = t.toLocal();
+/// `Thu 12 Nov`, for a wall time (the WallClock's, ADR-0055).
+String formatDay(DateTime l) {
   return '${_days[l.weekday - 1]} ${l.day} ${_months[l.month - 1]}';
 }
 
-/// `04:52:15`, in the head unit's time zone.
-String formatTime(DateTime t) {
-  final l = t.toLocal();
+/// `04:52:15`, for a wall time (the WallClock's, ADR-0055).
+String formatTime(DateTime l) {
   return '${_two(l.hour)}:${_two(l.minute)}:${_two(l.second)}';
 }
 

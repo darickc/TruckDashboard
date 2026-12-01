@@ -20,6 +20,12 @@ f250-geocode = { path = "../../crates/geocode" }
 f250-gpsd = { path = "../../crates/gpsd" }
 f250-proto = { path = "../../crates/proto" }
 serde = { version = "1.0.229", features = ["derive"] }
+# The local time zone from the position (ADR-0055): timezone-boundary-builder's
+# zones, simplified, built in (tzf-dist, ODbL), and the IANA rules for the
+# zone's offset now (chrono-tz).
+tzf-rs = { version = "2.3.0", default-features = false, features = ["bundled"] }
+chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+chrono-tz = { version = "0.10.4", default-features = false, features = ["std"] }
 serde_json = "1.0.154"
 f250-sd-notify = { path = "../../crates/sd-notify", features = ["tokio"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal", "fs", "process"] }

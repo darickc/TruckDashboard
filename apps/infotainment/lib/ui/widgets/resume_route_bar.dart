@@ -8,14 +8,14 @@ import 'tap_target.dart';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-/// When an offered destination was set, in the dashboard's local time:
-/// "set at 2:14 PM" today, "set Mon 2:14 PM" another day. Empty when not
-/// known. The time it was set, not an age: after a power cut the clock may
-/// not be right yet (ADR-0054).
+/// When an offered destination was set: "set at 2:14 PM" today, "set Mon
+/// 2:14 PM" another day. Empty when not known. Both as wall times (the
+/// WallClock's, ADR-0055). The time it was set, not an age: after a power
+/// cut the clock may not be right yet (ADR-0054).
 String resumeSetAt(DateTime? setAt, DateTime now) {
   if (setAt == null) return '';
-  final t = setAt.toLocal();
-  final n = now.toLocal();
+  final t = setAt;
+  final n = now;
   final today = t.year == n.year && t.month == n.month && t.day == n.day;
   return today ? 'set at ${formatClock(t)}' : 'set ${_weekdays[t.weekday - 1]} ${formatClock(t)}';
 }
@@ -28,10 +28,7 @@ String resumeSetAt(DateTime? setAt, DateTime now) {
 /// without a live link to navigation, with routing unavailable, or while a
 /// destination is set.
 class ResumeRouteBar extends StatelessWidget {
-  const ResumeRouteBar({super.key, this.now = DateTime.now});
-
-  /// The wall clock, for "set at" (tests pass their own).
-  final DateTime Function() now;
+  const ResumeRouteBar({super.key});
 
   /// The buttons (60 px), 4 px around them and the 2 px border.
   static const height = kMinTouch + kGap + 4;
@@ -54,7 +51,7 @@ class ResumeRouteBar extends StatelessWidget {
     final to = offer.name.isEmpty ? 'the point on the map' : offer.name;
     final second = [
       if (offer.detail.isNotEmpty) offer.detail,
-      resumeSetAt(offer.setAt, now()),
+      resumeSetAt(offer.setAt == null ? null : s.wallClock.local(offer.setAt!), s.wallClock.now()),
     ].where((t) => t.isNotEmpty).join(' · ');
     return Container(
       key: const ValueKey('resume-route'),

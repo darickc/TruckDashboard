@@ -10,6 +10,7 @@ use gpsd::tracker::{Position, Status, Tracker};
 use tokio::sync::{mpsc, watch};
 
 use crate::source::Event;
+use crate::timezone::{self, ZoneTracker};
 
 pub const TICK: Duration = Duration::from_secs(1);
 
@@ -71,6 +72,7 @@ pub fn to_pb(p: &Position, simulated: bool, stale_after: Duration) -> pb::Positi
         source: source_label(p, simulated),
         simulated,
         detail: p.detail.clone(),
+        time_zone: None,
     }
 }
 
@@ -80,6 +82,7 @@ pub async fn run(
     mut rx: mpsc::Receiver<Event>,
     out: watch::Sender<pb::Position>,
     heartbeat: Option<Heartbeat>,
+    mut zones: Option<ZoneTracker>,
 ) {
     let start = tokio::time::Instant::now();
     let mut tracker = Tracker::new(cfg.stale_after);
@@ -115,11 +118,21 @@ pub async fn run(
             );
             logged = Some(key);
         }
-        out.send_replace(to_pb(&p, cfg.simulated, cfg.stale_after));
+        let mut msg = to_pb(&p, cfg.simulated, cfg.stale_after);
+        if let Some(z) = zones.as_mut() {
+            // Only a real receiver's current fix moves the clock (ADR-0055).
+            let at = (p.current && !cfg.simulated)
+                .then(|| p.fix.as_ref().map(|f| (f.lat, f.lon)))
+                .flatten();
+            z.update(at, start.elapsed());
+            msg.time_zone = z.to_pb(timezone::utc_now());
+        }
+        out.send_replace(msg);
     }
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
     use gpsd::report::{Mode, Report, Tpv};
@@ -175,6 +188,45 @@ mod tests {
         assert_eq!(p.status, pb::FixStatus::ReceiverSilent as i32);
         assert_eq!(p.fix.expect("kept").age_ms, 9000);
         assert!(!p.detail.is_empty());
+    }
+
+    async fn zone_after_a_fix(simulated: bool) -> Option<pb::TimeZone> {
+        let (tx, rx) = mpsc::channel(8);
+        let (out, mut watch) = watch::channel(pb::Position::default());
+        let zones = ZoneTracker::new(
+            Box::new(crate::timezone::Tzf::new()),
+            Duration::from_secs(60),
+            None,
+        );
+        let cfg = PublisherConfig {
+            stale_after: Duration::from_secs(3),
+            simulated,
+            tick: Duration::from_millis(20),
+        };
+        tokio::spawn(run(cfg, rx, out, None, Some(zones)));
+        tx.send(Event::Connected).await.unwrap();
+        tx.send(Event::Report(Report::Tpv(Tpv {
+            device: Some("/dev/ttyACM0".to_string()),
+            mode: Some(Mode::Fix2d),
+            lat: Some(43.615),
+            lon: Some(-116.2023),
+            ..Tpv::default()
+        })))
+        .await
+        .unwrap();
+        let p = watch.wait_for(|p| p.current).await.unwrap().clone();
+        p.time_zone
+    }
+
+    #[tokio::test]
+    async fn a_real_fix_sets_the_time_zone_a_simulated_one_doesnt() {
+        let z = zone_after_a_fix(false)
+            .await
+            .expect("a zone from a real fix");
+        assert_eq!(z.name, "America/Boise");
+        assert_eq!(z.source, pb::TimeZoneSource::Gps as i32);
+        assert!(z.utc_offset_s == -7 * 3600 || z.utc_offset_s == -6 * 3600);
+        assert_eq!(zone_after_a_fix(true).await, None);
     }
 
     #[test]

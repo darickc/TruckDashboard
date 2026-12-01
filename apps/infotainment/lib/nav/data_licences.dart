@@ -36,7 +36,9 @@ const dataLicences = [
   DataLicence(
     key: 'timezones',
     title: 'Time zones',
-    text: 'In the routing data: timezone-boundary-builder, from OpenStreetMap, ODbL 1.0.',
+    text:
+        'In the routing data, and the clock\'s time zone from the position: '
+        'timezone-boundary-builder, from OpenStreetMap, ODbL 1.0.',
   ),
   DataLicence(
     key: 'census',

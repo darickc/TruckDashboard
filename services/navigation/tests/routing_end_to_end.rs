@@ -90,6 +90,7 @@ async fn start_with(
         events_rx,
         pos_tx,
         None,
+        None,
     ));
     let sim_cfg = SimConfig {
         period: Duration::from_millis(50),

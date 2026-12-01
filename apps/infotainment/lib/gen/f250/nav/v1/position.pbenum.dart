@@ -57,5 +57,31 @@ class FixStatus extends $pb.ProtobufEnum {
   const FixStatus._(super.value, super.name);
 }
 
+class TimeZoneSource extends $pb.ProtobufEnum {
+  static const TimeZoneSource TIME_ZONE_SOURCE_UNSPECIFIED =
+      TimeZoneSource._(0, _omitEnumNames ? '' : 'TIME_ZONE_SOURCE_UNSPECIFIED');
+
+  /// From a current fix since navigation started.
+  static const TimeZoneSource TIME_ZONE_SOURCE_GPS =
+      TimeZoneSource._(1, _omitEnumNames ? '' : 'TIME_ZONE_SOURCE_GPS');
+
+  /// From the last fix before navigation started, kept across the restart.
+  static const TimeZoneSource TIME_ZONE_SOURCE_KEPT =
+      TimeZoneSource._(2, _omitEnumNames ? '' : 'TIME_ZONE_SOURCE_KEPT');
+
+  static const $core.List<TimeZoneSource> values = <TimeZoneSource>[
+    TIME_ZONE_SOURCE_UNSPECIFIED,
+    TIME_ZONE_SOURCE_GPS,
+    TIME_ZONE_SOURCE_KEPT,
+  ];
+
+  static final $core.List<TimeZoneSource?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static TimeZoneSource? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const TimeZoneSource._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

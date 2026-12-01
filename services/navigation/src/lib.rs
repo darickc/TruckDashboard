@@ -13,6 +13,8 @@
 //!   (6.5.3, ADR-0038), ranked from the latest position.
 //! - [`places`] keeps Home, favourites and recent destinations on the data
 //!   drive (6.5.2, ADR-0040).
+//! - [`timezone`] finds the local time zone from the position for the
+//!   dashboard's clock (ADR-0055).
 //! - [`resume`] keeps the destination across a restart and offers it
 //!   back (ADR-0054).
 //! - [`voice`] speaks the directions from Valhalla's own words, only from a
@@ -35,5 +37,6 @@ pub mod search;
 pub mod server;
 pub mod sim;
 pub mod source;
+pub mod timezone;
 pub mod valhalla;
 pub mod voice;

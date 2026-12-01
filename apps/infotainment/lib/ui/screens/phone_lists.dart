@@ -337,7 +337,8 @@ class RecentView extends StatelessWidget {
     if (empty != null) return Panel(child: empty);
     final canCall = callBlocker(r) == null;
     final note = _listNote(r, this.note);
-    final now = DateTime.now();
+    // The phone's times are its own wall clock's; today is ours (ADR-0055).
+    final now = AppScope.of(context).wallClock.now();
     return Panel(
       padding: const EdgeInsets.fromLTRB(10, 6, 4, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

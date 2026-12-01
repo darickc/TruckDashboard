@@ -61,7 +61,7 @@ fn start(
         simulated,
         tick: Duration::from_millis(100),
     };
-    tokio::spawn(publisher::run(cfg, rx, out, None));
+    tokio::spawn(publisher::run(cfg, rx, out, None, None));
     let listen = format!("unix:{path}");
     tokio::spawn(async move { server::serve(&listen, Api::new(position)).await });
     (path, tx)
