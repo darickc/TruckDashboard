@@ -4252,3 +4252,13 @@ Same AGL card and board (192.168.1.190), no truck bus, no GPS receiver.
   local time zone set (3:50 AM was 8:50 PM on the Mac's clock, UTC−7). Not changed.
 - Not tested: arriving (no GPS), a real power cut instead of a reboot, the
   24 h limit on the Pi.
+
+## 2026-11-30 — The bench Pi's time zone: America/Boise [BENCH]
+
+The card was on `Universal`, so the dashboard's clock and "set at" showed
+UTC (owner: set it). `timedatectl set-timezone America/Boise`, `/etc/timezone`
+rewritten to match, the dashboard restarted: the status bar read 8:54 PM
+(`timedatectl`: 20:54 MST, RTC 03:54 UTC). Backups:
+`/etc/timezone.pre-boise-20261130`, `/etc/localtime.pre-boise-20261130.link`.
+Images built from now on carry it (`DEFAULT_TIMEZONE`, `F250_TIMEZONE` in
+`agl-build.sh`).

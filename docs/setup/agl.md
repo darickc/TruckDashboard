@@ -229,6 +229,14 @@ gateway. With the ignition off, or on the bench, it stays listen-only.
 `/var/lib/f250/captures`. See what it did with
 `journalctl -u f250-can-auto -b`.
 
+**Time zone.** Images built after 2026-11-30 show local time in
+`America/Boise` (`F250_TIMEZONE` at build time,
+[linux-build-host.md](linux-build-host.md)); earlier ones show UTC. On a card
+already flashed: `timedatectl set-timezone America/Boise`, then
+`systemctl restart f250-dashboard` (it reads the zone when it starts). Only
+the dashboard shows local time; logs, recordings and the RTC stay in UTC. It
+doesn't follow the truck into another zone.
+
 `f250-can` is `tools/pi/can.sh`; everything in [can.md](can.md) applies, run
 as root on the Pi (no `sudo` on AGL). The firmware `flash` command needs
 `dfu-util`, which the image doesn't have: flash from Raspberry Pi OS. The

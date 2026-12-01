@@ -46,7 +46,7 @@ make agl-build
 | `make build-vm CMD=delete` | Delete the VM and everything built in it |
 
 `VM_CPUS`, `VM_MEMORY` and `VM_DISK` size the VM when it is created.
-`agl-build.sh` takes `FEATURES`, `TARGET` (`"agl-f250 agl-f250-release"`; `agl-ivi-demo-flutter` is AGL's own image), `F250_AUTHORIZED_KEYS`, `F250_LAYER=0`, `F250_ALLOW_DIRTY=1`, `THREADS`, `JOBS` and `KEEP_WORK=1`
+`agl-build.sh` takes `FEATURES`, `TARGET` (`"agl-f250 agl-f250-release"`; `agl-ivi-demo-flutter` is AGL's own image), `F250_AUTHORIZED_KEYS`, `F250_LAYER=0`, `F250_ALLOW_DIRTY=1`, `F250_TIMEZONE` (the clock's time zone, `America/Boise` by default), `THREADS`, `JOBS` and `KEEP_WORK=1`
 (see the script header). On a Linux PC, run the two `agl/scripts/` scripts
 directly.
 

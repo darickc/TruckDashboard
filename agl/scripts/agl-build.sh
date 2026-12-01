@@ -17,6 +17,8 @@
 #               build-vm.sh copies the Mac's key there). The release image needs it.
 #   F250_LAYER=0  leave meta-f250 out (only AGL's images build then)
 #   F250_ALLOW_DIRTY=1  build although the checkout has uncommitted changes
+#   F250_TIMEZONE  the time zone the dashboard's clock shows (America/Boise,
+#               the owner's; a name under /usr/share/zoneinfo)
 #   THREADS     BitBake tasks at once (8); JOBS make -j per task (nproc)
 #   KEEP_WORK=1 keep each recipe's work directory (no rm_work; much more disk)
 #
@@ -50,6 +52,8 @@ fi
 F250_LAYER="${F250_LAYER:-1}"
 F250_REPO="$(cd "$HERE/../.." && pwd)"
 THREADS="${THREADS:-8}"
+F250_TIMEZONE="${F250_TIMEZONE:-America/Boise}"
+[[ "$F250_TIMEZONE" =~ ^[A-Za-z0-9_+/-]+$ ]] || { echo "F250_TIMEZONE: not a zone name: $F250_TIMEZONE" >&2; exit 2; }
 JOBS="${JOBS:-$(nproc)}"
 SRC="$AGL_TOP/$AGL_BRANCH-$AGL_RELEASE"
 BUILD="$SRC/build-$AGL_MACHINE"
@@ -145,6 +149,10 @@ LICENSE_FLAGS_ACCEPTED += "commercial_gstreamer1.0-libav commercial_ffmpeg"
 # boot from the NVMe. AGL's agl_raspberrypi.inc sets it to 1 with "=" in
 # local.conf, read after this file, so forcevariable.
 RPI_USE_U_BOOT:forcevariable = "0"
+# The local time zone (owner, 2026-11-30): tzdata links /etc/localtime to it.
+# Only the dashboard shows local time (its clock, "set at"); the services log
+# and record in UTC, and the RTC stays in UTC. AGL leaves it at Universal.
+DEFAULT_TIMEZONE = "$F250_TIMEZONE"
 EOF
   if [[ "$F250_LAYER" == 1 ]]; then
     f250_layer

@@ -528,6 +528,7 @@ echo "boot time (ADR-0053)"
 IMG_INC=agl/meta-f250/recipes-platform/images/agl-f250-base.inc
 check "boot: quiet on the kernel command line, no logo or cursor before the splash" "grep -qx 'CMDLINE:append = \" quiet logo.nologo vt.global_cursor_default=0\"' agl/meta-f250/recipes-bsp/bootfiles/rpi-cmdline.bbappend"
 check "boot: no U-Boot, outranking AGL's local.conf" "grep -qx 'RPI_USE_U_BOOT:forcevariable = \"0\"' agl/scripts/agl-build.sh"
+check "the image's time zone: the owner's, overridable, a checked name" "grep -qx 'DEFAULT_TIMEZONE = \"\$F250_TIMEZONE\"' agl/scripts/agl-build.sh && grep -qx 'F250_TIMEZONE=\"\${F250_TIMEZONE:-America/Boise}\"' agl/scripts/agl-build.sh && grep -q 'not a zone name' agl/scripts/agl-build.sh"
 check "boot: the splash program is installed, not the portrait drop-ins" "grep -qx '    psplash-f250 \\\\' $IMG_INC && ! grep -q 'psplash-portrait-config \\\\' $IMG_INC && grep -qx 'SPLASH_IMAGES:raspberrypi5 = \"file://psplash-f250-img.png;outsuffix=f250\"' agl/meta-f250/recipes-core/psplash/psplash_%.bbappend"
 if python3 -c 'import PIL' 2>/dev/null; then
   check "boot: the splash image is what tools/splash/make_splash.py draws" "python3 tools/splash/make_splash.py --check >/dev/null"
