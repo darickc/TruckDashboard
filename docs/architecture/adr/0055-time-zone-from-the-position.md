@@ -1,8 +1,8 @@
 # ADR 0055 — The clock's time zone from the position
 
 - **Status:** Accepted (owner, 2026-11-30: "Make the time zone follow the
-  GPS position"). `[SIM]`: the real navigation binary on the Mac against a
-  stand-in for gpsd (Boise, then Reno). Not with a receiver.
+  GPS position"). `[BENCH]` on the bench Pi with a stand-in for gpsd
+  (bench-log 2026-11-30); not with a receiver or on the truck.
 - **Date:** 2026-11-30
 - **Refines:** the image's fixed zone (`F250_TIMEZONE`, America/Boise,
   commit `6d15e46`), which stays the fallback.
@@ -84,4 +84,11 @@ UTC.
 kept across a restart, unknown or bad zones, daylight saving), the
 publisher (a real fix sets it, a simulated one doesn't), the dashboard's
 `wall_clock_test` and `time_zone_test` (status bar, Settings, kept while
-navigation is down) with the existing tests at 800×480.
+navigation is down) with the existing tests at 800×480; the real binary on
+the Mac against a stand-in for gpsd (Boise, then Reno).
+
+`[BENCH]` 2026-11-30, the `946fbfd` build, navigation reading a stand-in
+for gpsd: a fix in Kansas put the status bar on Central time at once; moved
+to Boise, the clock changed 61 s later; restarted without a fix, Settings ›
+Display read "America/Boise (MST) · last GPS position". Not with a
+receiver, not across a real zone line.

@@ -4262,3 +4262,34 @@ rewritten to match, the dashboard restarted: the status bar read 8:54 PM
 `/etc/timezone.pre-boise-20261130`, `/etc/localtime.pre-boise-20261130.link`.
 Images built from now on carry it (`DEFAULT_TIMEZONE`, `F250_TIMEZONE` in
 `agl-build.sh`).
+
+## 2026-11-30 — The clock's time zone from the position, with a stand-in for gpsd [BENCH]
+
+ADR-0055 on the same AGL card and board, with no GPS receiver.
+`f250-services` and `f250-dashboard` 946fbfd installed by hand (`rpm -U
+--oldpackage`). Backups of the previous binaries, dashboard, `/etc/default/f250`
+and power-manager's location are in `/var/lib/f250-staging-946fbfd/before.tar`.
+navigation read a stand-in for gpsd instead of the receiver: a Python script
+on 127.0.0.1:2948 sending gpsd's JSON (VERSION, DEVICES, a 2D TPV once a
+second at a position read from a file, without a time, so gps-clock had
+nothing to use). It ran as a transient unit, with `NAV_GPSD=127.0.0.1:2948`.
+
+- **The first fix sets the zone at once.** In Kansas (39.78, −98.79):
+  navigation logged "time zone: America/Chicago from the position (was
+  none)", and the status bar read 10:33 PM while the Pi's clock read 21:33
+  MST.
+- **A new zone waits for the hold.** The position moved to Boise at
+  21:33:19. At 30 s the clock still read 10:33 PM; at 21:34:20 (61 s)
+  navigation took America/Boise and the clock read 9:34 PM. `timezone.json`
+  then held America/Boise.
+- **Kept across a restart.** With the stand-in reporting no fix, navigation
+  restarted with "America/Boise from before this start", and Settings ›
+  Display read "Time zone: America/Boise (MST) · last GPS position", on one
+  line at the panel's font.
+- power-manager took the stand-in's position as GPS (its "Location: GPS"),
+  and rewrote its saved location. Restored afterwards from the backup, with
+  `/etc/default/f250`; the stand-in stopped, `timezone.json` removed, and
+  navigation, power-manager and the dashboard restarted. The bench Pi's
+  clock is on the image's America/Boise again until a receiver has a fix.
+- Not tested: a real receiver, a drive across a zone line, the lite data's
+  error near a border.

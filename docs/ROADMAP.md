@@ -472,10 +472,11 @@ off the external hard disk on 2026-11-07; ADR-0004 amendment); it built AGL 22.0
       (`Guidance.resume`) without routing it; the dashboard shows "Resume the route to …?" with Resume and Dismiss on
       every screen. Tests: unit, end to end over gRPC across a restart, widget tests at 800×480. `[BENCH]` 2026-11-30:
       offered on Home after a reboot, resumed and dismissed on the panel. Not on the truck.
-      Clock time zone from the position `[SIM]` ([ADR-0055](architecture/adr/0055-time-zone-from-the-position.md), owner
+      Clock time zone from the position `[SIM]` `[BENCH]` ([ADR-0055](architecture/adr/0055-time-zone-from-the-position.md), owner
       2026-11-30): navigation finds the zone of a real receiver's current fix offline (tzf-rs; ODbL, credited), takes a
       new one after 60 s, keeps it across restarts and sends it with the position; the dashboard's clock, "set at",
-      recordings and events show wall time in it, the image's America/Boise before any fix.
+      recordings and events show wall time in it, the image's America/Boise before any fix. On the bench Pi 2026-11-30
+      with a stand-in for gpsd (Kansas → Boise); no receiver yet.
       6.5.4 (docs) 2026-11-16: [setup/map-data.md](setup/map-data.md): every data source with its licence and
       on-screen credit, what the ODbL and the OSMF attribution guideline ask (checked against both), storage per
       file (Kansas, lower 48), and the limits: no heavy-vehicle or trailer guarantees, data age and coverage,
