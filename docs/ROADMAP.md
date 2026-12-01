@@ -282,7 +282,7 @@ off the external hard disk on 2026-11-07; ADR-0004 amendment); it built AGL 22.0
       Settings → Speakers. A2DP sink only (`60-f250-bluetooth.conf`). Spoken directions (owner: pause, not duck): `Speak`/`StopSpeaking` say a
       prompt as role Speech-High (corks the music), pause the phone over AVRCP and resume it 1 s after the last
       prompt, only if audio-manager paused it. The voice is Piper's ljspeech, kept loaded by `f250-tts.service`
-      (`services/tts`, ADR-0048; loaded on demand when the Navigation screen is first shown or a destination is set since ADR-0053, `[BENCH]` 2026-11-29), with Flite as the fallback: `[BENCH]` 2026-11-15, about 0.8 s a prompt, Piper
+      (`services/tts`, ADR-0048; loaded on demand when the Navigation screen is first shown or a destination is set since ADR-0053, `[BENCH]` 2026-11-29/30), with Flite as the fallback: `[BENCH]` 2026-11-15, about 0.8 s a prompt, Piper
       installed on the bench Pi first by hand, then from meta-f250's `recipes-multimedia/piper` (Piper with prebuilt
       onnxruntime 1.22.0, espeak-ng at Piper's pin with native-built data, the ljspeech voice; ADR-0048 amendment). Packaged: `f250-audio-manager.service` (f250 + pipewire, sandboxed, real-time
       allowed), `audio-start` with `AUDIO_*`, PipeWire and AGL's WirePlumber config in the images; `make agl-test`. Tests:
@@ -467,10 +467,11 @@ off the external hard disk on 2026-11-07; ADR-0004 amendment); it built AGL 22.0
       Mac against audio-manager's simulated phone and the real Valhalla. Valhalla is asked in the voice's units, since
       its words carry distances. On the Pi `[BENCH]` 2026-11-17: a 24.5 km route in 0.2 s from the lower 48 tiles, its first two
       prompts said by Piper in 634 and 670 ms and played through `pw-play`; not listened to in that check.
-      Resume after a restart `[SIM]` ([ADR-0054](architecture/adr/0054-resume-route-after-restart.md), owner 2026-11-30):
+      Resume after a restart `[SIM]` `[BENCH]` ([ADR-0054](architecture/adr/0054-resume-route-after-restart.md), owner 2026-11-30):
       navigation keeps the destination in `route.json` until it is cleared or reached, and after a restart offers it
       (`Guidance.resume`) without routing it; the dashboard shows "Resume the route to …?" with Resume and Dismiss on
-      every screen. Tests: unit, end to end over gRPC across a restart, widget tests at 800×480. Not on the Pi.
+      every screen. Tests: unit, end to end over gRPC across a restart, widget tests at 800×480. `[BENCH]` 2026-11-30:
+      offered on Home after a reboot, resumed and dismissed on the panel. Not on the truck.
       6.5.4 (docs) 2026-11-16: [setup/map-data.md](setup/map-data.md): every data source with its licence and
       on-screen credit, what the ODbL and the OSMF attribution guideline ask (checked against both), storage per
       file (Kansas, lower 48), and the limits: no heavy-vehicle or trailer guarantees, data age and coverage,

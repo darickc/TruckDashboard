@@ -4,7 +4,8 @@
   splash. Load the text-to-speech after the dashboard. Is it only needed if
   navigation is being used? If so, can it be loaded when a route is
   loaded?"). `[BENCH]` on the bench Pi from the `4963644` build's files,
-  installed by hand (no reflash). The splash hasn't been seen on the panel.
+  installed by hand (no reflash). The owner saw the splash on the panel
+  (2026-11-30).
 - **Date:** 2026-11-29
 - **Refines:** [ADR-0048](0048-piper-voice.md) decision 2 (`f250-tts` started
   with audio-manager), [ADR-0001](0001-agl-release.md) (AGL's boot path,
@@ -111,11 +112,11 @@ packages:
   difference from dropping U-Boot is within the variation of two boots.
 - psplash ran from about 3 s until systemd reached its target (7.7–8.7 s),
   without a crash. Read back from `/dev/fb0`, it draws the 800×480 image
-  unrotated. Nobody has watched it on the panel yet.
+  unrotated. The owner saw it on the panel on 2026-11-30.
 - `f250-tts` wasn't started at boot. A `SetDestination` started it within
   10 ms through `PrepareVoice` and the wake file, and Piper was loaded 2.3 s
   later.
-- The dashboard's call when the Navigation screen is first shown (2026-11-30)
-  is `[SIM]` only: widget tests, and the real audio-manager creating the
-  wake file (`test/integration/audio_manager_test.dart`). Not yet on the
-  bench Pi.
+- The dashboard's call when the Navigation screen is first shown
+  (2026-11-30, bench-log the same day, the `d41848c` build): tapping Nav on
+  Home started `f250-tts` about 0.25 s after the touch, without a
+  destination, and Piper was loaded 2.3 s later.

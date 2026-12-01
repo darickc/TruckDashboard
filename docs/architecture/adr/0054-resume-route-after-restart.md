@@ -3,7 +3,8 @@
 - **Status:** Accepted (owner, 2026-11-30: "If the pi shuts down while a
   route is active, give the user the option to resume the route when the pi
   boots back up. For example when stopping for gas and the truck is
-  shutoff."). `[SIM]` only: not yet on the bench Pi or the truck.
+  shutoff."). `[BENCH]` on the bench Pi across reboots (bench-log
+  2026-11-30); not on the truck.
 - **Date:** 2026-11-30
 - **Refines:** [ADR-0035](0035-routing-with-valhalla.md) (the guide keeps the
   destination in memory only), [ADR-0040](0040-saved-places-and-spoken-directions.md)
@@ -81,4 +82,8 @@ over gRPC (kept while driving, offered and not routed after a restart,
 dismissed, resumed, removed on arrival); the dashboard's `route_state_test`
 and `resume_route_test` (every screen, 60 px targets, Resume opens
 Navigation, Dismiss, hidden without a link or routing or while routing).
-Not on the bench Pi or the truck.
+`[BENCH]` 2026-11-30 (the `d41848c` build): a destination kept on the data
+drive, offered on Home after a reboot, resumed (the Navigation screen
+opened, the voice loaded) and, after another reboot, dismissed with its
+file removed. Not tested there: arriving, a real power cut, the 24 h
+limit. Not on the truck.

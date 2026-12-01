@@ -4219,3 +4219,36 @@ These went on by hand:
   No prompt was spoken in this test; that path is unchanged.
 - Used memory after boot: 500 MB, without the voice (it holds about 107 MB
   once loaded).
+
+## 2026-11-30 — The splash on the panel; the voice from the Navigation screen and resuming a route, from the d41848c build [BENCH]
+
+Same AGL card and board (192.168.1.190), no truck bus, no GPS receiver.
+
+- **The splash shows on the panel** (owner, 2026-11-30: "The boot splash
+  shows."). It was only read back from `/dev/fb0` before.
+- `make agl-build` on `d41848c` (the tree's uncommitted files allowed, not
+  built in). `f250-services` and `f250-dashboard` d41848c installed by hand
+  with `rpm -U --oldpackage` (rpm compares the hashes as versions). Before:
+  `f250-services` 4963644 and a hand-copied dashboard, kept in
+  `/var/lib/f250-staging-d41848c/` (`opt-f250-bin-before.tar`,
+  `dashboard-before.tar`). The dashboard's `config.toml` was the same in both.
+  navigation, the dashboard and audio-manager restarted.
+- **The voice loads when Navigation is first shown (ADR-0053).** Voice not
+  loaded, no wake file. Nav tapped on Home (a uinput touchscreen):
+  audio-manager "dashboard: voice wanted" about 0.25 s after the touch,
+  systemd "Started F-250 voice", Piper loaded 2.3 s later. No destination.
+- **Resuming a route after a restart (ADR-0054).** A destination set through
+  navigation's socket ("Test: Smith Center", 39.7792, -98.7851): `route.json`
+  written on the data drive with it; guidance ROUTING, "Waiting for a current
+  position", no offer. Rebooted: navigation logged "offering the destination
+  Test: Smith Center, set 0 min ago", and Home showed "Resume the route to
+  Test: Smith Center?" with "bench test · set at 3:50 AM", Resume and ✕, over
+  the bottom row of tiles. Resume set the destination again (guidance ROUTING
+  with its name, `route.json` rewritten), opened the Navigation screen and
+  loaded the voice. Rebooted with the route still on: offered again; ✕
+  removed the bar and `route.json`, and the Nav tile read "No route". The
+  test destination was deleted from the recent destinations afterwards.
+- "Set at" and the status bar's clock are both UTC here: the card has no
+  local time zone set (3:50 AM was 8:50 PM on the Mac's clock, UTC−7). Not changed.
+- Not tested: arriving (no GPS), a real power cut instead of a reboot, the
+  24 h limit on the Pi.
