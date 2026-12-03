@@ -101,7 +101,7 @@ SIM_DEFINES = --dart-define=SCENARIO=$(SCENARIO) --dart-define=SIM_START_S=$(STA
         ui ui-web ui-macos-build ui-test ui-lint sim-test \
         sim gateway navigation audio network route-region search-region map-test-pattern map-region map-assets map-stick map-import-dev map-check console docs-lint \
         pi-setup pi-build pi-run pi-start pi-stop pi-status pi-can \
-        agl-test agl-image deploy deploy-build logs build-vm agl-build \
+        agl-test agl-image deploy deploy-build update logs build-vm agl-build \
         mech-test mech-fusion mech-stl
 
 help: ## List targets
@@ -335,7 +335,7 @@ agl-test: ## Tests for the AGL Stage 1 scripts (no Pi needed)
 agl-image: ## Download, verify and decompress the pinned AGL Pi 5 image into build/agl/
 	agl/scripts/fetch-image.sh
 
-build-vm: ## AGL build host: Lima VM in ~/agl-build-vm (CMD=up|shell|stop|status|log|image|delete)
+build-vm: ## AGL build host: Lima VM in ~/agl-build-vm (CMD=up|shell|stop|status|log|image|rpms|delete)
 	tools/dev/build-vm.sh $(or $(CMD),up)
 
 agl-build: ## Build the pinned AGL release from source in the build VM (hours; AGL_BUILD_ARGS=fetch|setup)
@@ -346,6 +346,9 @@ deploy-build: ## Build the services and dashboard for the Pi 5 (aarch64, in Dock
 
 deploy: ## Build, copy to the AGL Pi and set up: make deploy PI=<host> (SKIP_BUILD=1 to reuse the build)
 	PI="$(PI)" tools/dev/deploy.sh deploy
+
+update: ## Install the last agl-build's packages on a Pi running our image, no reflash: make update PI=<host> (DRY_RUN=1, REBOOT=1; ADR-0056)
+	PI="$(PI)" RPMS="$(RPMS)" DRY_RUN="$(DRY_RUN)" REBOOT="$(REBOOT)" OLDER="$(OLDER)" tools/dev/update.sh
 
 logs: ## Collect logs and state from the AGL Pi into build/logs/: make logs PI=<host>
 	tools/dev/logs.sh "$(PI)"

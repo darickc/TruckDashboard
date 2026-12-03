@@ -115,7 +115,8 @@ Libraries go in `crates/` and daemons in `services/` (ADR-008).
 
 Also: `make proto` (regenerate the Dart gRPC client) and `make linux-test` (Rust
 in Docker, including the RFCOMM build and camera-manager's GStreamer tests). AGL: `make agl-image`, `make deploy PI=<host>`
-(`deploy-build` to build only), `make logs PI=<host>`, `make agl-test`; see
+(`deploy-build` to build only), `make update PI=<host>` (our image's packages from
+the last `agl-build`, no reflash; ADR-0056), `make logs PI=<host>`, `make agl-test`; see
 [docs/setup/agl.md](docs/setup/agl.md). Yocto builds: `make build-vm` (a Lima VM
 kept entirely in `~/agl-build-vm`) and `make agl-build`;
 see [docs/setup/linux-build-host.md](docs/setup/linux-build-host.md).

@@ -8,7 +8,7 @@ with the head unit's software and none of the demo's
 - `agl-f250`, for the bench: `agl-devel`'s tools, package management, and
   root with an empty password
 - `agl-f250-release`, for the truck: root's password locked, SSH by key only,
-  no debug tools or package manager
+  no debug tools; of the package manager, rpm alone (for `make update`, ADR-0056)
 
 Status: `[BENCH]` 2026-11-08, the trimmed `agl-f250` built from 33d8324 boots
 on the bench Pi and passes `stage1-setup.sh --check` with nothing sideloaded;
@@ -35,8 +35,8 @@ BitBake reads these recipes from the working tree.
 | File | Does | Stage 1 equivalent |
 |---|---|---|
 | `recipes-platform/images/agl-f250-base.inc` | `agl-image-compositor` plus the Flutter compositor config, DejaVu, BlueZ, rsync, GStreamer, gpsd, Valhalla, the three packages below, and root's SSH key (`F250_AUTHORIZED_KEYS`) | the prebuilt image, minus the demo |
-| `recipes-platform/images/agl-f250.bb`, `agl-f250-release.bb` | development (adds package management; `agl-devel` adds the rest) and release (removes `agl-devel`'s features and packages) | — |
-| `recipes-f250/f250-system` | `agl/rootfs/` (units, drop-ins, `/etc/default/f250`, helpers), the `f250` user, the masked KUKSA CAN units, the enabled units, the persistent journal, `f250-can`, `f250-storage`, `/opt/f250/share/agl`, `/etc/f250-release` | `stage1-setup.sh` steps 1, 3, 4, 7 |
+| `recipes-platform/images/agl-f250.bb`, `agl-f250-release.bb` | development (adds package management; `agl-devel` adds the rest) and release (removes `agl-devel`'s features and packages; keeps rpm and its database for `make update`, ADR-0056) | — |
+| `recipes-f250/f250-system` | `agl/rootfs/` (units, drop-ins, `/etc/default/f250`, helpers), the `f250` user, the masked KUKSA CAN units, the enabled units, the persistent journal, `f250-can`, `f250-storage`, `f250-backup` and its timer, `/opt/f250/share/agl`, `/etc/f250-release` (the commit and its number, ADR-0056) | `stage1-setup.sh` steps 1, 3, 4, 7 |
 | `recipes-f250/f250-services` | `vehicle-gateway` (with RFCOMM), `recorder`, `obd-console` in `/opt/f250/bin`, the gateway's data in `/opt/f250/share/data`; the recorder links the image's `libsqlite3` (`make deploy` builds SQLite in) | `make deploy`'s Rust build |
 | `recipes-navigation/valhalla` | Valhalla 3.9.1's `valhalla_service` in `/usr/bin` (one request per process, ADR-0035): libvalhalla static, no prime_server, data tools, HTTP, GeoTIFF, LZ4, bindings or tests; the host's `protoc` | — (not in the prebuilt image) |
 | `recipes-f250/f250-dashboard` | `apps/infotainment` as a flutter-auto bundle in `/usr/share/flutter/f250_infotainment/3.38.3/release` | `make deploy`'s Flutter build, step 6 |

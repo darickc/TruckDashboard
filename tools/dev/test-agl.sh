@@ -88,7 +88,7 @@ check "journald drop-in installed"     "cmp -s agl/rootfs/etc/systemd/journald.c
 check "journal directory created"      "[[ -d '$R/var/lib/journal' && -g '$R/var/lib/journal' ]]"
 check "journal mount enabled, then started" "in_order '$L' 'systemctl enable var-volatile-log-journal.mount' 'systemctl start var-volatile-log-journal.mount' 'systemctl restart systemd-journald.service' 'journalctl --flush'"
 check "compositor drop-in installed"   "cmp -s agl/rootfs/etc/systemd/system/agl-compositor.service.d/50-f250.conf '$R/etc/systemd/system/agl-compositor.service.d/50-f250.conf'"
-check "enables our services"           "has_line '$L' 'systemctl enable f250-gateway.service f250-recorder.service f250-power-manager.service f250-camera-manager.service f250-navigation.service f250-usb-export.service f250-audio-manager.service f250-knob-link.service f250-gps-clock.service f250-network.service f250-dashboard.service f250-can-auto.service f250-calls-config.service'"
+check "enables our services"           "has_line '$L' 'systemctl enable f250-gateway.service f250-recorder.service f250-power-manager.service f250-camera-manager.service f250-navigation.service f250-usb-export.service f250-audio-manager.service f250-knob-link.service f250-gps-clock.service f250-network.service f250-dashboard.service f250-can-auto.service f250-calls-config.service f250-backup.timer f250-backup-restore.service'"
 check "restarts the power and camera managers and navigation" "has_line '$L' 'systemctl restart f250-gateway.service f250-recorder.service f250-power-manager.service f250-camera-manager.service f250-navigation.service f250-usb-export.service f250-audio-manager.service f250-knob-link.service f250-gps-clock.service f250-network.service'"
 check "config.txt keeps the original"  "cmp -s '$T/config.orig' '$R/boot/config.txt.agl-orig'"
 check "config.txt has one f250 block"  "[[ \$(count '$R/boot/config.txt' '# >>> f250') == 1 ]]"
@@ -165,8 +165,9 @@ if setup "$R6" --check >"$T/check-before.out" 2>&1; then fail "--check passed be
 check "--check flags the CAN provider" "grep -q 'kuksa-can-provider.service is not masked' '$T/check-before.out'"
 check "--check flags normal-mode can0" "grep -q 'NORMAL mode' '$T/check-before.out'"
 check "--check changes nothing"        "[[ ! -s '$R6/.test/sys.log' && ! -e '$R6/etc/systemd/network/60-canbus-can.network' ]]"
-for b in vehicle-gateway recorder obd-console power-manager camera-manager camera-ctl navigation usb-export audio-manager knob-link tts gps-clock network f250-can f250-storage; do printf '#!/bin/sh\n' >"$R/opt/f250/bin/$b"; chmod +x "$R/opt/f250/bin/$b"; done
+for b in vehicle-gateway recorder obd-console power-manager camera-manager camera-ctl navigation usb-export audio-manager knob-link tts gps-clock network f250-can f250-storage f250-backup; do printf '#!/bin/sh\n' >"$R/opt/f250/bin/$b"; chmod +x "$R/opt/f250/bin/$b"; done
 for u in f250-gateway f250-recorder f250-power-manager f250-camera-manager f250-navigation f250-usb-export f250-audio-manager f250-knob-link f250-gps-clock f250-network f250-dashboard f250-can-auto f250-calls-config; do echo enabled >"$R/.test/unit-$u.service"; done
+for u in f250-backup.timer f250-backup-restore.service; do echo enabled >"$R/.test/unit-$u"; done
 echo enabled >"$R/.test/unit-var-volatile-log-journal.mount"; : >"$R/.test/mounted-journal"
 mkdir -p "$R/opt/f250/share/data/signals"; echo '{}' >"$R/opt/f250/share/data/warning_rules.json"
 if setup "$R" --check >"$T/check-after.out" 2>&1; then ok; else fail "--check after setup: $(grep FAIL "$T/check-after.out")"; fi
@@ -202,9 +203,10 @@ setup "$R7" >/dev/null 2>&1 || fail "apply (DATA_DRIVE=1, mounted) exited non-ze
 check "mounted: owned by f250"         "has_line '$R7/.test/sys.log' 'chown f250:f250 /var/lib/f250/storage' && has_line '$R7/.test/sys.log' 'chmod 0750 /var/lib/f250/storage'"
 check "mounted: camera-manager's video directory" "has_line '$R7/.test/sys.log' 'install -d -o agl-driver -g f250 -m 0750 /var/lib/f250/storage/video'"
 check "mounted: no second mount"       "! grep -q 'systemctl start var-lib' '$R7/.test/sys.log'"
-for b in vehicle-gateway recorder obd-console power-manager camera-manager camera-ctl navigation usb-export audio-manager knob-link tts gps-clock network f250-can f250-storage; do printf '#!/bin/sh\n' >"$R7/opt/f250/bin/$b"; chmod +x "$R7/opt/f250/bin/$b"; done
+for b in vehicle-gateway recorder obd-console power-manager camera-manager camera-ctl navigation usb-export audio-manager knob-link tts gps-clock network f250-can f250-storage f250-backup; do printf '#!/bin/sh\n' >"$R7/opt/f250/bin/$b"; chmod +x "$R7/opt/f250/bin/$b"; done
 for u in kuksa-can-provider can-dev-helper; do echo masked >"$R7/.test/unit-$u.service"; done
 for u in f250-gateway f250-recorder f250-power-manager f250-camera-manager f250-navigation f250-usb-export f250-audio-manager f250-knob-link f250-gps-clock f250-network f250-dashboard f250-can-auto f250-calls-config; do echo enabled >"$R7/.test/unit-$u.service"; done
+for u in f250-backup.timer f250-backup-restore.service; do echo enabled >"$R7/.test/unit-$u"; done
 echo enabled >"$R7/.test/unit-var-volatile-log-journal.mount"; : >"$R7/.test/mounted-journal"
 echo disabled >"$R7/.test/unit-flutter-ics-homescreen.service"; rm -f "$R7/.test/ip-can0"
 mkdir -p "$R7/opt/f250/share/data/signals"; echo '{}' >"$R7/opt/f250/share/data/warning_rules.json"
@@ -490,7 +492,7 @@ check "calls-config: the same again changes nothing" ": >$CC/systemctl.log && cc
 check "calls-config: no microphone removes it" "ccfg && [[ ! -e $CC/conf.d/61-f250-calls.conf ]] && grep -qx 'restart --no-block wireplumber@bluetooth.service' $CC/systemctl.log"
 check "calls-config: hfp_hf, the native backend, Telephony on the system bus" "grep -q 'bluez5.roles = \[ a2dp_sink hfp_hf \]' agl/rootfs/opt/f250/share/wireplumber/61-f250-calls.conf && grep -q 'bluez5.hfphsp-backend = \"native\"' agl/rootfs/opt/f250/share/wireplumber/61-f250-calls.conf && grep -q 'bluez5.telephony.use-system-bus = true' agl/rootfs/opt/f250/share/wireplumber/61-f250-calls.conf"
 check "calls-config: audio-manager's target.object pins are read (AGL turns linking.allow-moving-streams off)" "grep -qx '  linking.allow-moving-streams = true' agl/rootfs/opt/f250/share/wireplumber/61-f250-calls.conf && [[ 61-f250-calls.conf > 50-AGL-media-role-nodes.conf ]]"
-check "calls-config: before WirePlumber and audio-manager, enabled by setup" "grep -qx 'Before=wireplumber@bluetooth.service f250-audio-manager.service' agl/rootfs/etc/systemd/system/f250-calls-config.service && grep -q 'f250-calls-config.service)' agl/scripts/stage1-setup.sh && grep -q 'After=.*f250-calls-config.service' agl/rootfs/etc/systemd/system/f250-audio-manager.service"
+check "calls-config: before WirePlumber and audio-manager, enabled by setup" "grep -qx 'Before=wireplumber@bluetooth.service f250-audio-manager.service' agl/rootfs/etc/systemd/system/f250-calls-config.service && grep -q 'f250-calls-config.service f250-backup.timer f250-backup-restore.service)' agl/scripts/stage1-setup.sh && grep -q 'After=.*f250-calls-config.service' agl/rootfs/etc/systemd/system/f250-audio-manager.service"
 check "telephony policy: pipewire owns it, f250 and root call it, well formed" "python3 -c 'import sys,xml.dom.minidom as m; m.parse(sys.argv[1])' agl/rootfs/etc/dbus-1/system.d/f250-telephony.conf && grep -q '<policy user=\"pipewire\">' agl/rootfs/etc/dbus-1/system.d/f250-telephony.conf && grep -q 'allow own=\"org.pipewire.Telephony\"' agl/rootfs/etc/dbus-1/system.d/f250-telephony.conf && [[ \$(grep -c 'allow send_destination=\"org.pipewire.Telephony\"' agl/rootfs/etc/dbus-1/system.d/f250-telephony.conf) == 2 ]]"
 echo "echo-cancel-start (ADR-0045, WebRTC)"
 EC="$T/aec"; mkdir -p "$EC"; : >"$EC/libspa-aec-webrtc.so"
@@ -958,7 +960,7 @@ for p in f250-system f250-services f250-dashboard valhalla weston-ini-conf-flutt
   check "base installs $p" "grep -qx '    $p \\\\' $IMG/agl-f250-base.inc"
 done
 check "camera bench tools only in the dev image" "grep -qx '    v4l-utils \\\\' $IMG/agl-f250.bb && ! grep -q 'v4l-utils\\|videotestsrc\\|debugutilsbad' $IMG/agl-f250-base.inc $IMG/agl-f250-release.bb"
-for feat in allow-empty-password empty-root-password allow-root-login tools-debug tools-profile package-management; do
+for feat in allow-empty-password empty-root-password allow-root-login tools-debug tools-profile; do
   check "release drops $feat" "sed -n '/^IMAGE_FEATURES:remove/,/^\"/p' $IMG/agl-f250-release.bb | grep -qx '    $feat \\\\'"
 done
 check "release drops agl-devel's packages" "grep -qx 'IMAGE_INSTALL:remove = \"packagegroup-agl-core-devel libdrm-tests weston-examples screen mc\"' $IMG/agl-f250-release.bb && grep -qx 'FEATURE_PACKAGES_selinux = \"packagegroup-agl-core-selinux\"' $IMG/agl-f250-release.bb"
@@ -974,6 +976,7 @@ check "services: the binaries deploy.sh builds" "grep -q -- '-p vehicle-gateway 
 check "dashboard: deploy.sh's defines"  "grep -q -- '-DVEHICLE_SOURCE=gateway -DGATEWAY=unix:/run/f250/vehicle.sock -DCAMERAS=unix:/run/f250-camera/camera.sock' $M/recipes-f250/f250-dashboard/f250-dashboard.bb && grep -q -- '--dart-define=VEHICLE_SOURCE=gateway --dart-define=GATEWAY=unix:\$SOCK' tools/dev/deploy.sh && grep -q -- '--dart-define=CAMERAS=unix:\$CAMERA_SOCK' tools/dev/deploy.sh && grep -q '^CAMERA_SOCK=/run/f250-camera/camera.sock$' tools/dev/deploy.sh"
 check "dashboard: bundle name is the app's" "grep -qx 'PUBSPEC_APPNAME = \"f250_infotainment\"' $M/recipes-f250/f250-dashboard/f250-dashboard.bb && grep -qx 'name: f250_infotainment' apps/infotainment/pubspec.yaml && grep -q '^APP_ID=f250_infotainment$' '$SETUP'"
 check "layer builds a commit, not the tree" "grep -q 'F250_ALLOW_DIRTY' agl/scripts/agl-build.sh && grep -q 'F250_SRCREV = \"\$rev\"' agl/scripts/agl-build.sh"
+check "packages ordered by the commit's number (ADR-0056)" "grep -q 'F250_BUILD = \"\$n\"' agl/scripts/agl-build.sh && grep -q 'n=\"\$(git -C \"\$F250_REPO\" rev-list --count HEAD)\"' agl/scripts/agl-build.sh && grep -qx 'PV = \"0.1.\${F250_BUILD}+git\"' agl/meta-f250/conf/include/f250-source.inc && grep -qx 'F250_BUILD ??= \"0\"' agl/meta-f250/conf/include/f250-source.inc && grep -q 'F250_BUILD=\${F250_BUILD}' agl/meta-f250/recipes-f250/f250-system/f250-system.bb"
 check "recipes fail without the commit pin" "grep -q 'SkipRecipe' $M/conf/include/f250-source.inc"
 check "recipes never run the repository's Makefile clean" "grep -q '^CLEANBROKEN = \"1\"' $M/conf/include/f250-source.inc"
 check "f250-services links the image's SQLite (the cargo class unbundles rusqlite)" "grep -q '^DEPENDS += \"sqlite3\"' $M/recipes-f250/f250-services/f250-services.bb"
@@ -1188,6 +1191,89 @@ check "unit: status kept for the dashboard" "has_line $U 'RuntimeDirectory=f250-
 check "unit: writes only the data drive, no network" "has_line $U 'ProtectSystem=strict' && has_line $U 'ReadWritePaths=-/var/lib/f250/storage' && has_line $U 'PrivateNetwork=yes' && has_line $U 'PrivateMounts=yes'"
 check "unit: started by udev only (no [Install])" "! grep -q '^\[Install\]' $U"
 check "map path agrees: script, image, deploy" "grep -q 'F250_STORAGE:-/var/lib/f250/storage' $MI && grep -q 'DEST_DIR=\"\$STORAGE/maps\"; DEST_NAME=map.pmtiles' $MI && grep -q 'DEST_DIR=\"\$STORAGE/routing\"; DEST_NAME=valhalla_tiles.tar' $MI && grep -q 'default_value = \"/var/lib/f250/storage/routing/valhalla_tiles.tar\"' services/navigation/src/main.rs && grep -q 'STATUS_DIR=\"\${F250_MAP_STATUS_DIR:-/run/f250-maps}\"' $MI && grep -q -- '-DMAP_FILE=/var/lib/f250/storage/maps/map.pmtiles -DMAP_STATUS=/run/f250-maps/status.json' $M/recipes-f250/f250-dashboard/f250-dashboard.bb"
+
+echo "f250-backup (ADR-0056)"
+BKT=agl/scripts/backup.sh
+bk() {   # bk <root> <args...>: f250-backup on a fake root, its drive at <root>/drive
+  F250_ROOT="$1" F250_STORAGE="$1/drive" F250_REQUIRE_MOUNT="${BK_MOUNT:-0}" F250_REBOOT="touch $1/rebooted" \
+    /bin/bash "$BKT" "${@:2}"
+}
+settings_root() {   # settings_root <dir>: a root with settings, a cache, a big file and data
+  local r="$1"
+  mkdir -p "$r/etc/default" "$r/etc/ssh" "$r/var/lib/f250-dashboard/.cache" "$r/var/lib/connman/wifi_home" \
+    "$r/var/lib/bluetooth/AA" "$r/var/lib/f250-audio" "$r/var/lib/f250" "$r/drive"
+  echo 'DATA_DRIVE=1' >"$r/etc/default/f250"
+  echo '{"units":"metric"}' >"$r/var/lib/f250-dashboard/settings.json"
+  echo cached >"$r/var/lib/f250-dashboard/.cache/shader"
+  head -c 6000000 /dev/zero >"$r/var/lib/f250-audio/big.bin"
+  echo 'Passphrase=x' >"$r/var/lib/connman/wifi_home/settings"; chmod 0600 "$r/var/lib/connman/wifi_home/settings"
+  echo key >"$r/etc/ssh/ssh_host_ed25519_key"
+  echo db >"$r/var/lib/f250/telemetry.sqlite"
+  echo 'F250_SRCREV=0123456789abcdef' >"$r/etc/f250-release"
+}
+B="$T/bk"; settings_root "$B"
+F250_NOW=20261201T080000Z bk "$B" daily >"$T/bk1.out" 2>&1 || fail "first daily run failed: $(cat "$T/bk1.out")"
+B1="$B/drive/backup/20261201T080000Z-daily"
+check "daily, nothing on the drive yet: saved"   "[[ -f '$B1/files.tar' && -f '$B1/owners' ]] && grep -q 'saved 20261201T080000Z-daily' '$T/bk1.out'"
+tar -tf "$B1/files.tar" >"$T/bk1.list" 2>/dev/null || true
+check "saves the settings, the Wi-Fi, the host keys" "grep -qx 'etc/default/f250' '$T/bk1.list' && grep -qx 'var/lib/f250-dashboard/settings.json' '$T/bk1.list' && grep -qx 'var/lib/connman/wifi_home/settings' '$T/bk1.list' && grep -qx 'etc/ssh/ssh_host_ed25519_key' '$T/bk1.list'"
+check "not caches, big files or the data"   "! grep -q '\.cache' '$T/bk1.list' && ! grep -q 'big.bin' '$T/bk1.list' && ! grep -q 'telemetry' '$T/bk1.list' && grep -q 'left out var/lib/f250-audio/big.bin' '$T/bk1.out'"
+check "owners and modes by name, directories too" "grep -q '^d [^ ]*:[^ ]* 755 var/lib/connman/wifi_home$' '$B1/owners' && grep -q '^f [^ ]*:[^ ]* 600 var/lib/connman/wifi_home/settings$' '$B1/owners'"
+check "the release it came from"            "grep -qx 'F250_SRCREV=0123456789abcdef' '$B1/release'"
+check "root only: 0700 directory, 0600 files" "[[ \"\$(ls -ld '$B/drive/backup' | cut -c1-10)\" == drwx------ && \"\$(ls -l '$B1/owners' | cut -c1-10)\" == -rw------- ]]"
+F250_NOW=20261202T080000Z bk "$B" daily >"$T/bk2.out" 2>&1 || true
+check "unchanged: nothing new kept"         "grep -q 'unchanged since 20261201T080000Z-daily' '$T/bk2.out' && [[ ! -e '$B/drive/backup/20261202T080000Z-daily' ]]"
+echo '{"units":"us"}' >"$B/var/lib/f250-dashboard/settings.json"
+F250_NOW=20261203T080000Z bk "$B" save --reason update >/dev/null 2>&1 || fail "save --reason update failed"
+check "a change: kept"                      "[[ -f '$B/drive/backup/20261203T080000Z-update/files.tar' ]]"
+check "a bad reason refused"                "! bk '$B' save --reason 'two words' >/dev/null 2>&1"
+echo '{"units":"x"}' >"$B/var/lib/f250-dashboard/settings.json"
+F250_NOW=20261204T080000Z F250_BACKUP_KEEP=2 bk "$B" save >"$T/bk3.out" 2>&1 || true
+check "the newest kept, the oldest removed" "[[ ! -e '$B1' && -d '$B/drive/backup/20261204T080000Z-manual' ]] && grep -q 'removed the old backup 20261201T080000Z-daily' '$T/bk3.out'"
+bk "$B" list >"$T/bk-list.out" 2>&1 || true
+check "list: names and releases"            "grep -q '^20261203T080000Z-update .* 0123456789$' '$T/bk-list.out'"
+# A freshly flashed root, the same drive.
+F="$T/bkfresh"; mkdir -p "$F/etc/default"; echo 'DATA_DRIVE=0' >"$F/etc/default/f250"; mv "$B/drive" "$F/drive"
+F250_NOW=20261205T080000Z bk "$F" daily >"$T/bk4.out" 2>&1 || fail "daily on a fresh root failed"
+check "fresh root: daily saves nothing over the backups" "[[ ! -e '$F/drive/backup/20261205T080000Z-daily' ]] && grep -q 'f250-backup restore NAME' '$T/bk4.out'"
+check "status: waiting"                     "bk '$F' status | grep -q '^daily: waiting'"
+check "restore: an unknown name refused"    "! bk '$F' restore 20261299T000000Z-nope --yes >/dev/null 2>&1 && ! bk '$F' restore '../etc' --yes >/dev/null 2>&1"
+echo no | bk "$F" restore 20261203T080000Z-update >/dev/null 2>&1 && fail "restore answered no: exited 0"
+check "restore: not without yes"            "[[ ! -e '$F/var/lib/f250-backup/pending' && ! -e '$F/rebooted' ]]"
+bk "$F" restore 20261203T080000Z-update --yes >"$T/bk5.out" 2>&1 || fail "restore failed: $(cat "$T/bk5.out")"
+check "restore: staged, then reboots"       "[[ -f '$F/var/lib/f250-backup/pending/files.tar' && -e '$F/rebooted' ]] && grep -qx 'DATA_DRIVE=0' '$F/etc/default/f250'"
+bk "$F" apply-pending >"$T/bk6.out" 2>&1 || fail "apply-pending failed: $(cat "$T/bk6.out")"
+check "at boot: the settings are back"      "grep -qx 'DATA_DRIVE=1' '$F/etc/default/f250' && grep -q '\"us\"' '$F/var/lib/f250-dashboard/settings.json' && [[ -f '$F/var/lib/connman/wifi_home/settings' ]]"
+check "at boot: modes as saved, pending gone" "[[ \"\$(ls -l '$F/var/lib/connman/wifi_home/settings' | cut -c1-10)\" == -rw------- && ! -e '$F/var/lib/f250-backup/pending' ]]"
+check "after a restore the daily run saves" "bk '$F' status | grep -q '^daily: saving'"
+check "nothing pending: nothing done"       "bk '$F' apply-pending | grep -q 'nothing pending'"
+mkdir -p "$F/var/lib/f250-backup/pending"; echo 'f a:b 644 etc/default/f250' >"$F/var/lib/f250-backup/pending/owners"; echo junk >"$F/var/lib/f250-backup/pending/files.tar"
+bk "$F" apply-pending >/dev/null 2>&1 && fail "apply-pending with a bad archive: exited 0"
+check "a bad archive: kept aside, settings untouched" "[[ -d '$F/var/lib/f250-backup/pending.failed' && ! -e '$F/var/lib/f250-backup/pending' ]] && grep -qx 'DATA_DRIVE=1' '$F/etc/default/f250'"
+# The drive's directory on the root's filesystem: not mounted.
+BK_MOUNT=1 bk "$F" daily >"$T/bk7.out" 2>&1 || fail "daily without the drive: exited non-zero"
+check "no drive: daily logs and exits 0, save refuses" "grep -q \"isn't mounted: nothing saved\" '$T/bk7.out' && ! BK_MOUNT=1 bk '$F' save >/dev/null 2>&1"
+check "no drive: restore refuses"           "! BK_MOUNT=1 bk '$F' restore 20261203T080000Z-update --yes >/dev/null 2>&1"
+mkdir "$F/var/lib/f250-backup/lock"
+check "one at a time"                       "! bk '$F' save >/dev/null 2>&1"
+rmdir "$F/var/lib/f250-backup/lock"
+BU=agl/rootfs/etc/systemd/system
+check "timer: after each boot and daily, enabled" "has_line $BU/f250-backup.timer 'OnBootSec=10min' && has_line $BU/f250-backup.timer 'OnUnitActiveSec=24h' && has_line $BU/f250-backup.timer 'WantedBy=timers.target'"
+check "service: the daily run, writes only the drive and its state" "has_line $BU/f250-backup.service 'ExecStart=/opt/f250/bin/f250-backup daily' && has_line $BU/f250-backup.service 'ProtectSystem=strict' && has_line $BU/f250-backup.service 'ReadWritePaths=-/var/lib/f250/storage' && has_line $BU/f250-backup.service 'StateDirectory=f250-backup' && has_line $BU/f250-backup.service 'PrivateNetwork=yes'"
+check "restore unit: early, only when pending" "has_line $BU/f250-backup-restore.service 'DefaultDependencies=no' && has_line $BU/f250-backup-restore.service 'Before=sysinit.target shutdown.target' && has_line $BU/f250-backup-restore.service 'ConditionPathIsDirectory=/var/lib/f250-backup/pending' && has_line $BU/f250-backup-restore.service 'ExecStart=/opt/f250/bin/f250-backup apply-pending'"
+check "installed and enabled: image, Stage 1, deploy" "grep -q 'backup.sh \${D}/opt/f250/bin/f250-backup' $M/recipes-f250/f250-system/f250-system.bb && grep -q 'f250_wants timers.target f250-backup.timer' $M/recipes-f250/f250-system/f250-system.bb && grep -q 'f250_wants sysinit.target f250-backup-restore.service' $M/recipes-f250/f250-system/f250-system.bb && grep -q 'backup.sh \"\$PI:/opt/f250/bin/f250-backup\"' tools/dev/deploy.sh"
+check "the paths agree: drive, state" "grep -q 'F250_STORAGE:-\$ROOT/var/lib/f250/storage' $BKT && grep -q 'STATE=\"\$ROOT/var/lib/f250-backup\"' $BKT"
+
+echo "make update (ADR-0056)"
+UP=tools/dev/update.sh
+check "update: needs PI"                      "! env PI= bash $UP 2>&1 | grep -q . || [[ \"\$(env PI= bash $UP 2>&1)\" == *'usage: make update PI=<host>'* ]]"
+mkdir -p "$T/rpms"; : >"$T/rpms/f250-services-0.1.369+git0+0123456789-r0.aarch64.rpm"
+check "update: all three packages or nothing" "[[ \"\$(PI=nowhere RPMS='$T/rpms' bash $UP 2>&1)\" == *'no f250-dashboard package in'* ]]"
+check "update: saves the settings, then installs" "[[ \$(grep -n 'f250-backup save --reason update' $UP | head -1 | cut -d: -f1) -lt \$(grep -n 'rpm -U -v' $UP | cut -d: -f1) ]]"
+check "update: checks first, and refuses an older build unless asked" "grep -q 'rpm -U --test' $UP && grep -q 'opts=\"--oldpackage\"' $UP && grep -q 'which is newer than' $UP"
+check "release image: rpm and its database, no dnf" "has_line $M/recipes-platform/images/agl-f250-release.bb 'FEATURE_PACKAGES_package-management = \"rpm\"' && ! sed -n '/IMAGE_FEATURES:remove/,/^\"/p' $M/recipes-platform/images/agl-f250-release.bb | grep -q package-management"
+check "build-vm: passes TARGET into the VM" "grep -q 'for v in TARGET FEATURES F250_ALLOW_DIRTY' tools/dev/build-vm.sh"
+check "build-vm: copies this commit's three packages" "grep -q 'aarch64/f250-services aarch64/f250-dashboard noarch/f250-system' tools/dev/build-vm.sh && grep -q 'update: ## ' Makefile"
 
 echo
 echo "agl-test: $PASS passed, $FAIL failed"

@@ -78,6 +78,11 @@ do_install() {
     # stage1-setup.sh installs the unit but doesn't enable it.
     f250_wants multi-user.target f250-grow-root.service
 
+    # The settings backed up to the data drive daily, and put back early in
+    # the boot after `f250-backup restore` (ADR-0056).
+    f250_wants timers.target f250-backup.timer
+    f250_wants sysinit.target f250-backup-restore.service
+
     # Persistent journal (step 4): /var/lib/journal, bind-mounted over the
     # tmpfs journal directory. Its group is set in pkg_postinst.
     f250_wants local-fs.target var-volatile-log-journal.mount
@@ -87,6 +92,7 @@ do_install() {
     install -d ${D}/opt/f250/bin
     install -m 0755 ${S}/tools/pi/can.sh ${D}/opt/f250/bin/f250-can
     install -m 0755 ${S}/agl/scripts/storage.sh ${D}/opt/f250/bin/f250-storage
+    install -m 0755 ${S}/agl/scripts/backup.sh ${D}/opt/f250/bin/f250-backup
     install -d ${D}/opt/f250/share/agl
     for d in boot flutter rootfs scripts configurations; do
         cp -R --no-preserve=ownership ${S}/agl/$d ${D}/opt/f250/share/agl/
@@ -94,6 +100,7 @@ do_install() {
 
     # Which commit this image's head unit software was built from.
     echo "F250_SRCREV=${F250_SRCREV}" >${D}${sysconfdir}/f250-release
+    echo "F250_BUILD=${F250_BUILD}" >>${D}${sysconfdir}/f250-release
 }
 
 pkg_postinst:${PN}() {
@@ -112,6 +119,7 @@ FILES:${PN} = "${sysconfdir} /opt/f250 ${localstatedir}/lib/journal \
 # mkfs.ext4 (e2fsprogs-mke2fs), smartctl (smartmontools: the drive's health;
 # the stock AGL image has it, ours didn't, bench-log 2026-11-11); grow-root:
 # sfdisk, partx, findmnt, blkid (util-linux), systemd-growfs (systemd);
+# f250-backup: tar (BusyBox's), stat, cmp (diffutils);
 # --check: cmp (diffutils). gps-clock's hwclock is BusyBox's, always in the
 # image; util-linux-hwclock would replace it with one that writes /etc/adjtime
 # (ADR-0049).

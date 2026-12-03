@@ -137,6 +137,67 @@ Later deploys: `make deploy PI=…` again; it is idempotent.
 `SKIP_BUILD=1` reuses the last build. Your settings in `/etc/default/f250` are
 never overwritten.
 
+### Updating our image without reflashing
+
+On a card flashed with our own image (meta-f250), `make deploy` isn't the
+way: the head unit's software is three rpm packages, `f250-services`,
+`f250-dashboard` and `f250-system` ([ADR-0056](../architecture/adr/0056-nvme-boot-and-updates.md)).
+After `make agl-build` (packages only:
+`TARGET="f250-services f250-dashboard f250-system" make agl-build`):
+
+```bash
+make update PI=raspberrypi5.local DRY_RUN=1   # check only
+make update PI=raspberrypi5.local
+```
+
+It copies the build's three packages out of the VM (`make build-vm
+CMD=rpms`, into `build/agl/rpm/<commit>/`), checks them on the Pi with
+`rpm -U --test`, saves the settings to the data drive (below), installs
+them, and restarts the head unit's running services (`REBOOT=1` reboots
+instead). A changed `/etc/default/f250` is kept; the new defaults land
+beside it as `/etc/default/f250.rpmnew`. An older build is refused unless
+`OLDER=1`. Since ADR-0056 the packages' versions carry the commit's number
+(`0.1.<n>+git0+<hash>`), so `rpm` orders them; packages built before it need
+nothing special, as the new numbering sorts after theirs.
+
+**Keep the ignition on** (or the Pi on bench power) until it finishes: after
+ignition off the supply cuts the power whatever rpm is doing
+([power-states.md](../architecture/power-states.md)).
+
+The development image has rpm. The release image has it (rpm and its
+database, no dnf) only when built after ADR-0056; an older release card
+needs one reflash first. Status: `[SIM]` (`make agl-test`); see the bench
+log for runs on the Pi.
+
+### Settings backup
+
+`f250-backup` saves the head unit's settings to the data drive, so a
+reflashed card can get them back: `/etc/default/f250`, the services' state
+directories (`/var/lib/f250-dashboard`, `-camera`, `-power`, `-audio`,
+`-nav`), the Wi-Fi networks and Bluetooth pairings, and the SSH host keys.
+Not the data in `/var/lib/f250`, caches, or files over 5 MiB. It needs
+`DATA_DRIVE=1` and the drive mounted.
+
+```bash
+f250-backup status      # the drive, the newest backup, a pending restore
+f250-backup list        # the backups, newest last, with the commit each came from
+f250-backup save        # now (make update does, first)
+f250-backup restore 20261203T120000Z-update   # asks, then reboots
+```
+
+`f250-backup.timer` saves ten minutes after each boot and daily after that,
+keeping a backup only when something changed, and the newest 60. On a
+freshly flashed card it waits: while the drive has backups and this card's
+settings were never saved or restored, the daily run saves nothing (it would
+only push the good backups out) and logs what to do. Restore one, or `f250-backup
+save` to keep the new card's settings.
+
+A restore is staged in `/var/lib/f250-backup/pending` and put in place by
+`f250-backup-restore.service` early in the next boot, before connman, BlueZ
+and the head unit's services read the files. The Wi-Fi passwords and pairing
+keys are in the backup (root only, 0700), as they are on the card; neither
+is encrypted.
+
 ## 5. Bring-up checks (Phase 5.2)
 
 Each line is a bench-log entry when it passes. Mark results **[BENCH]**.

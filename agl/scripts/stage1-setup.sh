@@ -58,7 +58,7 @@ APP_ID=f250_infotainment
 CAN_IF="${CAN_IF:-can0}"
 DEMO_HOMESCREEN=flutter-ics-homescreen.service
 CAN_UNITS=(kuksa-can-provider.service can-dev-helper.service)
-F250_UNITS=(f250-gateway.service f250-recorder.service f250-power-manager.service f250-camera-manager.service f250-navigation.service f250-usb-export.service f250-audio-manager.service f250-knob-link.service f250-gps-clock.service f250-network.service f250-dashboard.service f250-can-auto.service f250-calls-config.service)
+F250_UNITS=(f250-gateway.service f250-recorder.service f250-power-manager.service f250-camera-manager.service f250-navigation.service f250-usb-export.service f250-audio-manager.service f250-knob-link.service f250-gps-clock.service f250-network.service f250-dashboard.service f250-can-auto.service f250-calls-config.service f250-backup.timer f250-backup-restore.service)
 COMPOSITOR=agl-compositor.service
 COMPOSITOR_DROPIN=etc/systemd/system/agl-compositor.service.d/50-f250.conf
 CONNMAN_DROPIN=etc/systemd/system/connman.service.d/50-f250.conf
@@ -288,7 +288,7 @@ check() {
   else
     bad "no dashboard bundle in $bundle (make deploy)"
   fi
-  for d in vehicle-gateway recorder obd-console power-manager camera-manager camera-ctl navigation usb-export audio-manager knob-link tts gps-clock network f250-can f250-storage; do
+  for d in vehicle-gateway recorder obd-console power-manager camera-manager camera-ctl navigation usb-export audio-manager knob-link tts gps-clock network f250-can f250-storage f250-backup; do
     [[ -x "$ROOT/opt/f250/bin/$d" ]] && ok "/opt/f250/bin/$d" || bad "/opt/f250/bin/$d missing (make deploy)"
   done
   if [[ -d "$ROOT/opt/f250/share/data/signals" && -f "$ROOT/opt/f250/share/data/warning_rules.json" ]]; then

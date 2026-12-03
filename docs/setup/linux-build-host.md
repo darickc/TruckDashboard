@@ -40,13 +40,14 @@ make agl-build
 | `make build-vm` | Create (once) and start the `agl-build` VM: Ubuntu 24.04 aarch64, 12 CPUs, 32 GiB RAM, a 420 GiB sparse disk. Everything Lima keeps lives in `~/agl-build-vm`. Then runs `agl/scripts/setup-build-host.sh` in it |
 | `make agl-build` | Runs `agl/scripts/agl-build.sh` in the VM: `repo` fetches AGL-repo's `vimba_<release>.xml` at the release tag, `aglsetup.sh -m raspberrypi5 agl-demo agl-devel`, adds [`agl/meta-f250`](../../agl/meta-f250/README.md) at this checkout's HEAD commit, then `bitbake agl-f250 agl-f250-release` (development and release images, [ADR-0021](../architecture/adr/0021-trimmed-dev-and-release-images.md)). First it copies your public key (`F250_SSH_KEY`, `~/.ssh/id_ed25519.pub`) into the VM; both images install it for root, and without one only `agl-f250` is built. It stops if the checkout has uncommitted changes. Log in `~/agl/logs/` in the VM |
 | `make build-vm CMD=image` | Copy the newest built images to `build/agl/`, decompressed and named `<image>-<release>-<commit>.wic`, with their manifests |
+| `make build-vm CMD=rpms` | Copy the last build's `f250-services`, `f250-dashboard` and `f250-system` packages to `build/agl/rpm/<commit>/`, for [`make update`](agl.md#updating-our-image-without-reflashing) (ADR-0056) |
 | `make build-vm CMD=shell` | A shell in the VM. The repo is mounted read-only at the same path |
 | `make build-vm CMD=status` | VM state, disk and memory |
 | `make build-vm CMD=stop` | Stop the VM and free its RAM. Its disk stays |
 | `make build-vm CMD=delete` | Delete the VM and everything built in it |
 
 `VM_CPUS`, `VM_MEMORY` and `VM_DISK` size the VM when it is created.
-`agl-build.sh` takes `FEATURES`, `TARGET` (`"agl-f250 agl-f250-release"`; `agl-ivi-demo-flutter` is AGL's own image), `F250_AUTHORIZED_KEYS`, `F250_LAYER=0`, `F250_ALLOW_DIRTY=1`, `F250_TIMEZONE` (the clock's time zone, `America/Boise` by default), `THREADS`, `JOBS` and `KEEP_WORK=1`
+`agl-build.sh` takes `FEATURES`, `TARGET` (`"agl-f250 agl-f250-release"`; `agl-ivi-demo-flutter` is AGL's own image), `F250_AUTHORIZED_KEYS`, `F250_LAYER=0`, `F250_ALLOW_DIRTY=1`, `F250_TIMEZONE` (the clock's time zone, `America/Boise` by default), `THREADS`, `JOBS` and `KEEP_WORK=1`. Given to `make agl-build` on the Mac, all but `F250_AUTHORIZED_KEYS` go with it into the VM: `TARGET="f250-services f250-dashboard f250-system" make agl-build` builds the head unit's packages alone, for [`make update`](agl.md#updating-our-image-without-reflashing).
 (see the script header). On a Linux PC, run the two `agl/scripts/` scripts
 directly.
 

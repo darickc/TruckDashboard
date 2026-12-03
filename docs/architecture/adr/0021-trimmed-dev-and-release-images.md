@@ -5,6 +5,9 @@
   from 0233cca)
 - **Date:** 2026-11-08
 - **Refines:** [ADR-0017](0017-meta-f250-layer.md)
+- **Amended:** 2026-12-03 by [ADR-0056](0056-nvme-boot-and-updates.md): the
+  release image keeps rpm and its package database (no dnf, no Python), so
+  `make update` can install the head unit's packages without a reflash.
 
 ## Context
 

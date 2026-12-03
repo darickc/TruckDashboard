@@ -1,0 +1,14 @@
+# The daily settings backup (ADR-0056 part 1): ten minutes after each boot,
+# then once a day while the head unit stays on. The truck is off most of the
+# time, so a calendar time would mostly be missed.
+#
+# Status: [SIM] (make agl-test).
+[Unit]
+Description=Save the head unit's settings to the data drive, daily
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=24h
+
+[Install]
+WantedBy=timers.target

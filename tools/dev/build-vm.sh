@@ -11,6 +11,9 @@
 #                              (Ctrl-b d detaches; DETACH=1 starts it detached)
 #   make build-vm CMD=image    copy the newest agl-f250 images to build/agl/,
 #                              decompressed, named <image>-<release>-<commit>.wic
+#   make build-vm CMD=rpms     copy the last build's f250-services, -dashboard
+#                              and -system packages to build/agl/rpm/<commit>/
+#                              (what `make update` installs, ADR-0056)
 #
 # The VM is Ubuntu 24.04 aarch64 under Apple's Virtualization framework.
 # Everything Lima keeps for it (the VM's disk included) lives in one
@@ -82,7 +85,13 @@ case "$CMD" in
     # In tmux inside the VM, so a long build survives this terminal closing.
     # Attach from a terminal; with DETACH=1 (or no terminal) it runs on, and
     # `make build-vm CMD=log` follows it.
-    job="cd ~ && '$REPO/agl/scripts/agl-build.sh' ${AGL_BUILD_ARGS:-}; echo \"agl-build.sh exit \$?\"; exec bash"
+    # agl-build.sh's settings given on the Mac go with it (TARGET for the
+    # packages alone, F250_ALLOW_DIRTY, ...; linux-build-host.md).
+    vars=""
+    for v in TARGET FEATURES F250_ALLOW_DIRTY F250_TIMEZONE F250_LAYER KEEP_WORK THREADS JOBS; do
+      [[ -n "${!v:-}" ]] && vars+="$v=$(printf '%q' "${!v}") "
+    done
+    job="cd ~ && ${vars}'$REPO/agl/scripts/agl-build.sh' ${AGL_BUILD_ARGS:-}; echo \"agl-build.sh exit \$?\"; exec bash"
     if in_vm tmux has-session -t agl-build 2>/dev/null; then
       say "A build session is already running in the VM"
     else
@@ -109,6 +118,27 @@ case "$CMD" in
       zstd -dqf --rm "$out.wic.zst" -o "$out.wic"
       say "$out.wic ($(shasum -a 256 "$out.wic" | cut -c1-16)…)"
     done ;;
+  rpms)
+    running || die "the VM is not running: make build-vm"
+    . agl/configurations/vimba.env
+    vhome="$(in_vm printenv HOME)"
+    build="$vhome/agl/$AGL_BRANCH-$AGL_RELEASE/build-$AGL_MACHINE"
+    rev="$(in_vm sed -n 's/^F250_SRCREV = "\([0-9a-f]*\)".*/\1/p' "$build/conf/site.conf")"
+    [[ ${#rev} == 40 ]] || die "no F250_SRCREV in the build's site.conf: make agl-build first"
+    out="build/agl/rpm/${rev:0:7}"
+    rm -rf "$out.part"
+    mkdir -p "$out.part"
+    for pkg in aarch64/f250-services aarch64/f250-dashboard noarch/f250-system; do
+      # <name>-<version>-r<n>.<arch>.rpm, this commit's: not -dbg or -dev.
+      src="$(in_vm bash -c "ls -t $build/tmp/deploy/rpm/$pkg-[0-9]*+${rev:0:10}-r*.rpm 2>/dev/null | head -1")"
+      [[ -n "$src" ]] || die "no ${pkg#*/} package for ${rev:0:10} in the build: make agl-build"
+      limactl copy "$NAME:$src" "$out.part/"
+    done
+    rm -rf "$out"
+    mv "$out.part" "$out"
+    echo "$rev" >"$out/F250_SRCREV"
+    say "$out:"
+    ls -l "$out" | sed 1d ;;
   log) in_vm bash -lc 'tail -n "${LINES:-40}" -F "$(ls -t ~/agl/logs/*.log | head -1)"' ;;
   stop) exists && running && limactl stop "$NAME"; say "stopped" ;;
   status)

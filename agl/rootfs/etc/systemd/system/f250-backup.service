@@ -1,0 +1,44 @@
+# Save the head unit's settings to the data drive (ADR-0056 part 1): run by
+# f250-backup.timer. See /opt/f250/bin/f250-backup. A fresh root waits to be
+# restored or saved by hand before the daily run saves it.
+#
+# Nothing here touches the vehicle bus (ADR-0007).
+#
+# Status: [SIM] (make agl-test).
+[Unit]
+Description=Save the head unit's settings to the data drive
+After=local-fs.target var-lib-f250-storage.mount
+ConditionPathIsDirectory=/var/lib/f250/storage
+
+[Service]
+Type=oneshot
+ExecStart=/opt/f250/bin/f250-backup daily
+Nice=10
+IOSchedulingClass=idle
+
+# Sandbox: it reads the settings and writes only the drive's backup/ and its
+# own state.
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_FOWNER
+ProtectSystem=strict
+ReadWritePaths=-/var/lib/f250/storage
+StateDirectory=f250-backup
+StateDirectoryMode=0700
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectClock=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+SystemCallArchitectures=native

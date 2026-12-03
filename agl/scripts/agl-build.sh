@@ -169,9 +169,11 @@ EOF
 # meta-f250 and the commit it builds. The repository is the build host's
 # checkout (in the VM, the Mac's, mounted read-only at the same path).
 f250_layer() {
-  local rev dirty
+  local rev n dirty
   command -v git >/dev/null || die "git not found"
   rev="$(git -C "$F250_REPO" rev-parse HEAD)" || die "$F250_REPO is not a git checkout"
+  # The commit's number, so its packages' versions order (ADR-0056).
+  n="$(git -C "$F250_REPO" rev-list --count HEAD)" || die "can't count the commits in $F250_REPO"
   dirty="$(git -C "$F250_REPO" status --porcelain)"
   if [[ -n "$dirty" ]]; then
     if [[ "${F250_ALLOW_DIRTY:-0}" == 1 ]]; then
@@ -185,6 +187,7 @@ f250_layer() {
 # The head unit's software: agl/meta-f250, built from this commit.
 F250_REPO = "$F250_REPO"
 F250_SRCREV = "$rev"
+F250_BUILD = "$n"
 EOF
   if [[ -s "$F250_AUTHORIZED_KEYS" ]]; then
     printf '# Root SSH keys for both images (ADR-0021).\nF250_AUTHORIZED_KEYS = "%s"\n' "$F250_AUTHORIZED_KEYS" >> conf/site.conf
@@ -194,7 +197,7 @@ EOF
   if ! grep -q "$F250_REPO/agl/meta-f250" conf/bblayers.conf; then
     printf '\n# Added by agl/scripts/agl-build.sh\nBBLAYERS += "%s"\n' "$F250_REPO/agl/meta-f250" >> conf/bblayers.conf
   fi
-  say "meta-f250 from $F250_REPO at ${rev:0:12}"
+  say "meta-f250 from $F250_REPO at ${rev:0:12} (build $n)"
 }
 
 build() {

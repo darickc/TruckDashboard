@@ -4,14 +4,20 @@
 #   F250_REPO    the repository on the build host (in the VM, the Mac's
 #                checkout, mounted read-only at the same path)
 #   F250_SRCREV  the commit to build (git rev-parse HEAD when the build starts)
+#   F250_BUILD   that commit's number on its branch (git rev-list --count)
 # So an image is always built from a commit, never from uncommitted files, and
 # the image says which one (/etc/f250-release, from f250-system).
 
 F250_REPO ??= ""
 F250_SRCREV ??= ""
+F250_BUILD ??= "0"
 
 LICENSE = "CLOSED"
-PV = "0.1+git"
+# The commit's number before "+git" (ADR-0056), so rpm sees a later commit's
+# packages as newer: 0.1.<n>+git0+<hash>. The hash alone doesn't order, and
+# updating needed --oldpackage. The build number counts commits on HEAD's
+# history, so it only grows along one branch.
+PV = "0.1.${F250_BUILD}+git"
 
 SRC_URI = "git://${F250_REPO};protocol=file;nobranch=1;destsuffix=f250"
 SRCREV = "${F250_SRCREV}"

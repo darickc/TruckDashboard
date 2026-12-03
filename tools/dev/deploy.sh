@@ -13,7 +13,7 @@
 #
 # What lands on the Pi:
 #   /opt/f250/bin/              vehicle-gateway, recorder, obd-console, power-manager, camera-manager,
-#                               camera-ctl, navigation, usb-export, audio-manager, knob-link, tts, gps-clock, network, f250-can, f250-storage
+#                               camera-ctl, navigation, usb-export, audio-manager, knob-link, tts, gps-clock, network, f250-can, f250-storage, f250-backup
 #   /opt/f250/share/agl/        this repo's agl/ (scripts, rootfs, boot config)
 #   /opt/f250/share/data/       signal registry, warning rules, scenarios, Valhalla's config
 #   /usr/share/flutter/f250_infotainment/<flutter>/release/
@@ -126,6 +126,7 @@ deploy() {
   rsync "${RSYNC[@]}" "$OUT/bin/" "$PI:/opt/f250/bin/"
   rsync "${RSYNC[@]}" tools/pi/can.sh "$PI:/opt/f250/bin/f250-can"
   rsync "${RSYNC[@]}" agl/scripts/storage.sh "$PI:/opt/f250/bin/f250-storage"
+  rsync "${RSYNC[@]}" agl/scripts/backup.sh "$PI:/opt/f250/bin/f250-backup"
   # The gateway's runtime data (agl/rootfs/opt/f250/libexec/gateway-start).
   rsync "${RSYNC[@]}" --delete shared/signals/ "$PI:/opt/f250/share/data/signals/"
   rsync "${RSYNC[@]}" --delete simulator/powerstroke/scenarios/ "$PI:/opt/f250/share/data/scenarios/"

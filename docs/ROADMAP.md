@@ -268,6 +268,14 @@ off the external hard disk on 2026-11-07; ADR-0004 amendment); it built AGL 22.0
       ([ADR-0016](architecture/adr/0016-stage1-sideload-layout.md)). `make deploy` works against the Pi with AGL 22.0.1
       **[BENCH]** (2026-11-06, several deploys), and so does `make logs`. Flashing: the prebuilt
       image and images built from meta-f250 ([agl.md §2](setup/agl.md#2-download-and-flash))
+- [~] 5.6 Updating our image without reflashing ([ADR-0056](architecture/adr/0056-nvme-boot-and-updates.md) part 1, owner
+      2026-12-03). `[SIM]`: the packages' versions carry the commit's number (`0.1.<n>+git0+<hash>`), so rpm orders
+      them; the release image keeps rpm and its database (no dnf); `make update PI=` copies the last build's three
+      packages out of the VM (`make build-vm CMD=rpms`), checks them with `rpm -U --test`, saves the settings,
+      installs and restarts the services. `f250-backup` saves the settings (`/etc/default/f250`, the services' state,
+      Wi-Fi, Bluetooth pairings, SSH host keys) to the data drive daily and before an update, waits on a fresh card,
+      and restores by hand on the next boot ([agl.md](setup/agl.md#settings-backup)). Not yet on the Pi.
+      Parts 2–3 (booting from the NVMe, A/B updates) wait for the owner's decisions
 
 ## Phase 6 — Infotainment
 

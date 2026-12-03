@@ -1,0 +1,21 @@
+# Put back the settings `f250-backup restore` staged (ADR-0056 part 1), early
+# in the boot: after the root is writable, before connman, BlueZ and the head
+# unit's services read them. Does nothing unless a restore is pending.
+#
+# Nothing here touches the vehicle bus (ADR-0007).
+#
+# Status: [SIM] (make agl-test).
+[Unit]
+Description=Restore the head unit's settings staged by f250-backup
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target shutdown.target
+Conflicts=shutdown.target
+ConditionPathIsDirectory=/var/lib/f250-backup/pending
+
+[Service]
+Type=oneshot
+ExecStart=/opt/f250/bin/f250-backup apply-pending
+
+[Install]
+WantedBy=sysinit.target

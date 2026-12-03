@@ -17,6 +17,7 @@ the one built from source **[BENCH]** (bench log, 2026-11-06 and 2026-11-07).
 | `scripts/stage1-setup.sh` | Runs on the Pi: apply, `--check`, `--restore-demo` | `make deploy` |
 | `scripts/diagnose-display.sh` | Runs on the Pi (AGL or Raspberry Pi OS): display, touch, backlight evidence | by hand |
 | `scripts/storage.sh` | Runs on the Pi as `f250-storage`: the data drive's `status`, and `format` (erases; asks first) | by hand ([agl.md](../docs/setup/agl.md#data-drive-nvme-hat-or-usb-ssd)) |
+| `scripts/backup.sh` | Runs on the Pi as `f250-backup`: the settings saved to the data drive daily (`f250-backup.timer`), `restore` staged for the next boot (`f250-backup-restore.service`) | timer; by hand ([agl.md](../docs/setup/agl.md#settings-backup)) |
 | `scripts/collect-logs.sh` | Runs on the Pi: journals, CAN state, setup check | `make logs` |
 | `scripts/fetch-image.sh` | Runs on the Mac: download, verify and decompress the image | `make agl-image` |
 | `scripts/setup-build-host.sh`, `scripts/agl-build.sh` | Run on the Linux build host: prepare it, then build `agl-f250` with `meta-f250` | `make build-vm`, `make agl-build` |

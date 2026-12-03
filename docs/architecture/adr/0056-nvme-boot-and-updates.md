@@ -1,8 +1,9 @@
 # ADR 0056 — Booting from the NVMe, and updating the head unit in the truck
 
-- **Status:** Proposed (owner asked for this ADR, 2026-12-01). Nothing in it
-  is built or tried. Part 1 is software only; parts 2 and 3 need the
-  owner's decisions (listed at the end) because they erase the data drive.
+- **Status:** Part 1 accepted and built (owner, 2026-12-03: "Build part
+  1"), `[SIM]` (`make agl-test`); not yet run on the Pi. Parts 2 and 3
+  proposed: they need the owner's decisions (listed at the end) because
+  they erase the data drive.
 - **Date:** 2026-12-01
 - **Refines:** [ADR-0053](0053-boot-time.md) (no U-Boot, so the firmware
   can boot from the NVMe), [ADR-0022](0022-grow-root-on-first-boot.md)
@@ -31,6 +32,8 @@ update from a power cut.
 | The firmware has a one-shot "tryboot": `reboot '0 tryboot'` boots once with `tryboot.txt` (or the `[tryboot]` section) instead of `config.txt`, so a new kernel and root can be tried and the next ordinary boot is the old one again; `autoboot.txt` can pick the boot partition with `boot_partition` and `tryboot_a_b` | [config.txt, autoboot.txt](https://www.raspberrypi.com/documentation/computers/config_txt.html#autoboot-txt), [A/B bootloader updates](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#A/B-bootloader-updates) | Verified from the docs (summary); not tried on our image |
 | `grow-root` grows root only when it is the disk's last partition on an MBR table; otherwise it logs and leaves it. It finds the disk through sysfs, so it isn't tied to `mmcblk0` | `agl/rootfs/opt/f250/libexec/grow-root` | Verified (source) |
 | The `f250-*` packages are versioned `0.1+git` plus the commit hash, so rpm can't tell which build is newer: installing a newer one needs `--oldpackage` | `agl/meta-f250/conf/include/f250-source.inc`; bench Pi | Verified / `[BENCH]` |
+| Yocto appends `<n>+<hash>` (`AUTOINC`, 0 without a PR server) to a package version that contains `+`, whatever comes before it | `package_setup_pkgv` in oe-core's `package.bbclass` (the build's copy) | Verified (source) |
+| The release image had no rpm and no package database (`package-management` removed, ADR-0021). The feature's packages are `rpm dnf` by default (`ROOTFS_PKGMANAGE`), and dnf brings Python, which the release image doesn't otherwise have | `agl-f250-release.bb`; oe-core `rootfs_rpm.bbclass`; the images' manifests | Verified |
 | State kept on the card's root, lost when the card is reflashed: `/etc/default/f250`; the services' `StateDirectory`s (`/var/lib/f250-dashboard`, `f250-camera`, `f250-power`, `f250-audio`, `f250-nav`, `f250`); Wi-Fi networks (`/var/lib/connman`) and Bluetooth pairings (`/var/lib/bluetooth`) | the unit files in `agl/rootfs/etc/systemd/system/`; the daemons' usual locations | Verified (units) / standard locations |
 | After ignition off and OFFDELAY, the DCDC-USB pulses the power key, then cuts power after HARDOFF (1 min in most presets), earlier if the battery drops below 11.2 V | [power-states.md](../power-states.md) | Verified (supply's guide) |
 
@@ -39,26 +42,48 @@ update from a power cut.
 Proposed, in three parts. Part 1 can be done now; parts 2 and 3 wait for the
 owner.
 
-### 1. Updates that don't need a reflash (software only)
+### 1. Updates that don't need a reflash (built)
 
-1. **Versions that increase.** The `f250-*` packages get a version that
-   orders by build: the commit count before the hash
-   (`0.1+git<count>.<hash>`), set by `agl-build.sh` from the checkout. Plain
-   `rpm -U` then installs a newer build and refuses an older one.
-2. **`make update PI=<host>`** on the Mac: copy the `f250-*` rpms of the last
-   `make agl-build` from the build VM to the Pi, check them against the
-   image's architecture, `rpm -U` them in one transaction, restart the
-   services they contain, and print `/etc/f250-release` before and after.
-   Over SSH on home Wi-Fi in the driveway (the Pi joins it from Settings,
-   ADR-0052). Run it with the ignition on: after ignition off the supply
-   cuts power after OFFDELAY plus HARDOFF, whatever rpm is doing.
-3. **Settings kept on the data drive.** `f250-backup` (in `f250-system`)
-   copies `/etc/default/f250`, the services' state directories, the Wi-Fi
-   networks and Bluetooth pairings to `/var/lib/f250/storage/backup/`, daily
-   and before an update. On the first boot of a fresh image, the setup
-   offers to restore them (never silently: a backup from an older version
-   may not suit the new one). The pairings' keys are no more exposed on the
-   drive than on the card; neither is encrypted.
+1. **Versions that increase.** `agl-build.sh` writes the commit's number
+   (`git rev-list --count HEAD`) as `F250_BUILD`, and the `f250-*` recipes'
+   version is `0.1.${F250_BUILD}+git`, which Yocto makes
+   `0.1.<n>+git0+<hash>`. Plain `rpm -U` then installs a later commit's
+   packages and refuses an earlier one. The number only grows along one
+   branch. `/etc/f250-release` records it.
+2. **The release image keeps rpm** (amends ADR-0021): `package-management`
+   stays, with its packages cut to `rpm`
+   (`FEATURE_PACKAGES_package-management = "rpm"`), so the package database
+   is kept and no dnf or Python comes with it. A release card from before
+   this needs one reflash.
+3. **`make update PI=<host>`** on the Mac (`tools/dev/update.sh`): copy the
+   three packages of the last `make agl-build` out of the build VM (`make
+   build-vm CMD=rpms`, into `build/agl/rpm/<commit>/`), check them on the Pi
+   with `rpm -U --test` (`DRY_RUN=1` stops there), save the settings (3),
+   `rpm -U` them in one transaction, restart the head unit's running
+   services and start its enabled timers (`REBOOT=1` reboots instead), and
+   report any failed `f250-*` unit. An older build needs `OLDER=1`. A
+   changed `/etc/default/f250` is kept (`CONFFILES`), the new one written
+   as `.rpmnew`. Over SSH on home Wi-Fi in the driveway (the Pi joins it
+   from Settings, ADR-0052), with the ignition on: after ignition off the
+   supply cuts power after OFFDELAY plus HARDOFF, whatever rpm is doing.
+4. **Settings kept on the data drive.** `f250-backup` (`agl/scripts/backup.sh`,
+   in `f250-system`) saves `/etc/default/f250`, the services' state
+   directories, the Wi-Fi networks, the Bluetooth pairings and the SSH host
+   keys to `/var/lib/f250/storage/backup/<time>-<reason>/`: the files, each
+   path's owner and mode by name (a new image may number its users
+   differently), and the release. Not the data (`/var/lib/f250`), caches,
+   or files over 5 MiB. `f250-backup.timer` saves 10 min after each boot and
+   daily; a backup identical to the newest isn't kept; the newest 60 are.
+   **Never silently over good backups:** on a root that was never saved or
+   restored, the daily run saves nothing while the drive has backups, and
+   logs how to restore or keep. **Restore is by hand** (`f250-backup
+   restore NAME`, asks, then reboots): it is staged on the card and put in
+   place by `f250-backup-restore.service` early in the next boot, before
+   connman, BlueZ and the services read the files. The drive counts as
+   mounted when its directory is on another filesystem than the root (not
+   `mountpoint`, which a sandbox's own bind mount satisfies). The pairings'
+   keys are no more exposed on the drive than on the card; neither is
+   encrypted.
 
 ### 2. Boot from the NVMe, with the SD card as the rescue
 
@@ -125,13 +150,18 @@ owner.
 
 - Part 1 alone: updates without reflashing, newer-only installs, settings
   that survive a reflash. Still exposed to a power cut during `rpm -U`.
+- The release image is a few MB bigger (rpm and its database).
+- Other services check the drive with `mountpoint` inside a sandbox whose
+  `ReadWritePaths` names it (the recorder, the gateway's start script). If
+  systemd's bind mount makes that true without the drive, they would write
+  to the card: UNVERIFIED, to check on the bench with the drive unplugged.
 - Parts 2 and 3: the card is no longer worn or needed; an update can't leave
   the head unit unbootable short of a broken boot partition; a failed
   update reverts on the next boot. Costs: the NVMe repartitioned once (its
   data copied off and back), two roots' worth of space, updates as whole
   root images (hundreds of MB, over Wi-Fi or a stick) instead of a few rpms.
 - The bench Pi's hand changes (live CAN, the cameras' lines, real GPS) are
-  exactly what part 1's backup is for; until it exists, a reflash loses them.
+  exactly what part 1's backup is for: saved once it runs there.
 
 ## Owner decisions
 
@@ -148,8 +178,17 @@ owner.
 
 ## Tests
 
-None yet; nothing is built. When built: `make agl-test` for the scripts
-(the layout check, the install refusing its own disk, the version
-ordering); `[BENCH]`: boot order with and without the NVMe, a power cut
-during each update step, a slot that fails its health check, the rescue
-card.
+Part 1, `[SIM]` (`make agl-test`): `f250-backup` on a fake root (what is
+saved and left out, owners and modes, unchanged runs, keeping 60, a fresh
+root waiting, restore refused without yes, staged and applied at boot, a bad
+archive kept aside, no drive, one at a time), its units, the recipe and
+deploy wiring, the version scheme, the release image's rpm, and `make
+update`'s refusals. Checked in the build VM: the release image's
+`FEATURE_PACKAGES_package-management` is `rpm`, and the recipes' `PV` is
+`0.1.<n>+git`. Not yet on the Pi: an update from the hash-versioned
+packages, a restore across a reflash, the units' sandbox.
+
+Parts 2 and 3, when built: `make agl-test` for the scripts (the layout
+check, the install refusing its own disk); `[BENCH]`: boot order with and
+without the NVMe, a power cut during each update step, a slot that fails
+its health check, the rescue card.
