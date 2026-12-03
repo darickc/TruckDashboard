@@ -143,6 +143,9 @@ https://.*/.* https://download.automotivelinux.org/AGL/mirror/ \\
 # agl-f250-base.inc). Both recipes carry LICENSE_FLAGS "commercial" (codec
 # patents); accepted for these two only, as meta-agl-ic-container does.
 LICENSE_FLAGS_ACCEPTED += "commercial_gstreamer1.0-libav commercial_ffmpeg"
+# x264enc, a bench tool in the development image (ADR-0027, re-encoding the
+# rear camera): gst-plugins-ugly and x264 carry the same flag.
+LICENSE_FLAGS_ACCEPTED += "commercial_gstreamer1.0-plugins-ugly commercial_x264"
 # No U-Boot (ADR-0053): the Pi's firmware loads the kernel itself, as
 # kernel_2712.img, with the same device tree and cmdline.txt. U-Boot took
 # about 0.8 s [BENCH] (bench-log 2026-11-29), and without it the firmware can

@@ -357,7 +357,16 @@ MJPEG bitrates depend heavily on the scene and the camera's quality setting.
    the camera's highest MJPEG mode, with and without the display branch.
    *Done for MJPEG to a file (above); Matroska waits for the plugins.*
 2. `x264enc` at 720p30 and 1080p30 (`ultrafast`, `superfast`): CPU while the
-   dashboard runs.
+   dashboard runs. *Set up 2026-12-03:* `agl/scripts/x264-bench.sh` records
+   the rear camera as MJPEG and through `x264enc` (ultrafast, superfast,
+   veryfast, 720p, and with a display branch) and reports CPU, temperature,
+   clock, frames written and GB an hour. The development image gets
+   `x264enc` from meta-f250's gst-plugins-ugly bbappend; the bench Pi has
+   it by `rpm -i`. The first run on the bench Pi gave no usable numbers:
+   the rear adapter sent a flat dark frame (no camera picture), so the
+   encoder had nothing to do, and a reboot from another session stopped it
+   partway. To repeat with the camera connected and pointed at a lit scene
+   that moves.
 3. Two cameras at once, on one USB controller and on two. *One controller
    done (above).*
 4. Pull the power mid-segment, several times: is the cut segment playable,
