@@ -17,6 +17,7 @@
 //!   the run counter.
 //! - [`manager`]: the control loop around `crates/camera-policy`.
 //! - [`server`]: the gRPC service.
+//! - [`stamp`]: the time stamp, a subtitle track in each recording.
 //! - [`touch`]: tap anywhere to close the camera on screen.
 //!
 //! Status: `[SIM]`. The loop's tests run against a fake `gst-launch` and a
@@ -36,4 +37,5 @@ pub mod media;
 pub mod pipeline;
 pub mod reverse_link;
 pub mod server;
+pub mod stamp;
 pub mod touch;

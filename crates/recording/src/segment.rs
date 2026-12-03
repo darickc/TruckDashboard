@@ -105,6 +105,20 @@ pub fn format_utc(t: u64) -> String {
     )
 }
 
+/// `2026-11-10 14:30:00 UTC`, for people: the time stamp in a recording
+/// (camera-manager's subtitle track, ADR-0027).
+pub fn format_utc_readable(t: u64) -> String {
+    let days = (t / 86_400) as i64;
+    let secs = t % 86_400;
+    let (y, m, d) = civil_from_days(days);
+    format!(
+        "{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02} UTC",
+        secs / 3600,
+        secs / 60 % 60,
+        secs % 60
+    )
+}
+
 /// The inverse of [`format_utc`]; `None` for anything malformed or before
 /// 1970.
 pub fn parse_utc(s: &str) -> Option<u64> {
@@ -180,6 +194,21 @@ mod tests {
             assert_eq!(format_utc(t), s, "{t}");
             assert_eq!(parse_utc(s), Some(t), "{s}");
         }
+    }
+
+    #[test]
+    fn readable_utc_matches_the_compact_form() {
+        assert_eq!(format_utc_readable(0), "1970-01-01 00:00:00 UTC");
+        assert_eq!(format_utc_readable(951_782_400), "2000-02-29 00:00:00 UTC");
+        // `date -u -d @1796330912 '+%F %T'`: 2026-12-03 20:48:32.
+        assert_eq!(
+            format_utc_readable(1_796_330_912),
+            "2026-12-03 20:48:32 UTC"
+        );
+        assert_eq!(
+            format_utc_readable(4_102_444_799),
+            "2099-12-31 23:59:59 UTC"
+        );
     }
 
     #[test]

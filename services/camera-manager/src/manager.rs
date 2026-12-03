@@ -36,6 +36,7 @@ use tokio::time::Instant;
 use crate::config::{RecordingConfig, Settings, camera_name};
 use crate::drive::{self, Clock, DriveConfig, DriveStatus, Job};
 use crate::media::{self, Branch, Capture, CaptureSpec, Event, Media, RecordSpec};
+use crate::stamp;
 
 /// The loop wakes at least this often, to beat the heartbeat.
 const IDLE_WAKE: Duration = Duration::from_secs(1);
@@ -758,6 +759,9 @@ impl Manager {
         let cfg = self.rec_cfg()?;
         let namer = self.namer.clone()?;
         let name = camera_name(camera);
+        let stamp_namer = namer.clone();
+        // std's clock: the stamp is read from GStreamer's thread, outside tokio.
+        let start = self.start.into_std();
         Some(RecordSpec {
             segment: Duration::from_secs(u64::from(cfg.settings.segment_s)),
             cluster: Duration::from_secs(1),
@@ -767,6 +771,14 @@ impl Manager {
                 // retention leaves it alone and the file is still kept.
                 Err(_) => PathBuf::from(format!("/nonexistent/{name}-unnamed.mkv")),
             }),
+            // The same clock and run as the segment names (decision 10).
+            stamp: Some(Arc::new(move || {
+                let (wall, run) = match stamp_namer.lock() {
+                    Ok(n) => (n.clock.trusted_now(), n.boot),
+                    Err(_) => (None, 0),
+                };
+                stamp::text(wall, run, start.elapsed())
+            })),
         })
     }
 

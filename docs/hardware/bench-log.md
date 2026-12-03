@@ -4419,3 +4419,38 @@ an 8 Mbit/s ceiling costs about 0.9 of a core (a quarter of the Pi) and
 records 3.6 GB an hour instead of 30.7, with a picture close to the MJPEG
 on a still scene. The slower presets cost two to four times the CPU for
 smaller files at the same CRF, and veryfast took the whole Pi.
+
+## 2026-12-03 — The time stamp as a subtitle track in both cameras' recordings (ADR-0027) [BENCH]
+
+The bench board's AGL card as in the entry before, with a camera-manager
+built from this day's working tree (`stamp.rs`, the subtitle track) copied
+over `/opt/f250/bin/camera-manager` for the test, and recording turned on
+for both cameras in `/var/lib/f250-camera/settings`. Both were put back
+afterwards (the original binary, `record=` empty).
+
+- **First try: no recording at all.** The image has no `appsrc`
+  (gst-plugins-base's app plugin), and camera-manager then refused to
+  record: "front camera not recording: GStreamer has no appsrc", retried
+  every 10 s. Fixed in camera-manager (it records video only and says so)
+  and in the image recipe (`gstreamer1.0-plugins-base-app`). Installed on
+  the Pi with `rpm -i` from the VM's deploy/rpm:
+  `gstreamer1.0-plugins-base-app` and `libgstapp-1.0-0` 1.28.5.
+- **Second try**, run 8, clock trusted, both cameras at 1080p30:
+
+      front  b00008-s000001-20261203T214459Z.mkv  43.7 MB, 1,800 frames
+             subtitle 6,900 bytes: 300 lines, 2026-12-03 21:44:57 UTC
+             ... 21:45:56 UTC
+      rear   b00008-s000001-20261203T214459Z.mkv  426.6 MB, 1,800 frames
+             subtitle 6,900 bytes: 300 lines, 21:44:59 ... 21:45:58 UTC
+      camera-manager, recording both   ~1 % of one core (20 s)
+
+  ffprobe on the Mac: stream 0 h264, stream 1 subrip; `ffmpeg -map 0:s:0
+  -f srt` gives cues of 200 ms (`00:00:00,051 --> 00:00:00,250`).
+- **The front's name is up to 2 s after its first frame**: its stamps
+  start at 21:44:57, the name says 21:44:59 (named after the first
+  keyframe; one every 2 s). The rear's match.
+
+Not checked: the track shown in VLC or mpv (this ffmpeg has no subtitle
+renderer), the untrusted-clock text on the Pi (tested in Linux only), and
+an export to USB. The test segments (run 8) are left on the drive for
+retention; the two packages stay installed.

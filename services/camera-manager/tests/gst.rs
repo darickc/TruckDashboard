@@ -34,13 +34,56 @@ fn temp(test: &str) -> PathBuf {
 fn record_spec(dir: &Path, segment: Duration) -> RecordSpec {
     let n = Arc::new(AtomicU32::new(0));
     let dir = dir.to_path_buf();
+    let lines = Arc::new(AtomicU32::new(0));
     RecordSpec {
         segment,
         cluster: Duration::from_secs(1),
         next_segment: Arc::new(move || {
             dir.join(format!("seg-{}.mkv", n.fetch_add(1, Ordering::SeqCst)))
         }),
+        stamp: Some(Arc::new(move || {
+            format!("stamp {}", lines.fetch_add(1, Ordering::SeqCst))
+        })),
     }
+}
+
+/// Buffers on one of a Matroska file's tracks, read back with
+/// matroskademux: `pad` is the demuxer's pad (`video_0`, `subtitle_0`;
+/// a template name doesn't link). Returns each buffer's bytes.
+fn track_in(path: &Path, pad: &str) -> Vec<Vec<u8>> {
+    // Only the track asked for: matroskademux stops only when every pad
+    // is unlinked, and a file without a time stamp has no subtitle_0.
+    let p = gst::parse::launch(&format!(
+        "filesrc location={} ! matroskademux name=d d.{pad} ! queue ! fakesink name=out sync=false",
+        path.display()
+    ))
+    .expect("readback pipeline")
+    .downcast::<gst::Pipeline>()
+    .expect("pipeline");
+    let got = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let out = p.by_name("out").expect("out");
+    let sink = out.static_pad("sink").expect("pad");
+    let g = got.clone();
+    sink.add_probe(gst::PadProbeType::BUFFER, move |_, info| {
+        if let Some(b) = info.buffer()
+            && let Ok(m) = b.map_readable()
+            && let Ok(mut g) = g.lock()
+        {
+            g.push(m.as_slice().to_vec());
+        }
+        gst::PadProbeReturn::Ok
+    });
+    p.set_state(gst::State::Playing).expect("play");
+    let bus = p.bus().expect("bus");
+    for msg in bus.iter_timed(gst::ClockTime::from_seconds(10)) {
+        match msg.view() {
+            gst::MessageView::Eos(_) => break,
+            gst::MessageView::Error(e) => panic!("{} unreadable: {}", path.display(), e.error()),
+            _ => {}
+        }
+    }
+    let _ = p.set_state(gst::State::Null);
+    got.lock().map(|g| g.clone()).unwrap_or_default()
 }
 
 fn spec(display: bool, record: Option<RecordSpec>) -> CaptureSpec {
@@ -89,34 +132,9 @@ async fn collect(rx: &mut mpsc::Receiver<Event>, d: Duration) -> Seen {
     s
 }
 
-/// Frames a Matroska file holds, read back with matroskademux.
+/// Video frames a Matroska file holds.
 fn frames_in(path: &Path) -> u32 {
-    let p = gst::parse::launch(&format!(
-        "filesrc location={} ! matroskademux ! fakesink name=out sync=false",
-        path.display()
-    ))
-    .expect("readback pipeline")
-    .downcast::<gst::Pipeline>()
-    .expect("pipeline");
-    let n = Arc::new(AtomicU32::new(0));
-    let out = p.by_name("out").expect("out");
-    let pad = out.static_pad("sink").expect("pad");
-    let c = n.clone();
-    pad.add_probe(gst::PadProbeType::BUFFER, move |_, _| {
-        c.fetch_add(1, Ordering::SeqCst);
-        gst::PadProbeReturn::Ok
-    });
-    p.set_state(gst::State::Playing).expect("play");
-    let bus = p.bus().expect("bus");
-    for msg in bus.iter_timed(gst::ClockTime::from_seconds(10)) {
-        match msg.view() {
-            gst::MessageView::Eos(_) => break,
-            gst::MessageView::Error(e) => panic!("{} unreadable: {}", path.display(), e.error()),
-            _ => {}
-        }
-    }
-    let _ = p.set_state(gst::State::Null);
-    n.load(Ordering::SeqCst)
+    track_in(path, "video_0").len() as u32
 }
 
 #[tokio::test]
@@ -310,5 +328,52 @@ async fn camera_manager_records_with_real_pipelines_and_stops_cleanly() {
     assert_eq!(marker.trim(), "1");
     let first = root.join("rear/b00001-s000000.mkv");
     assert!(frames_in(&first) > 30, "{} reads back", first.display());
+    // The clock is untrusted: the stamp says so, with no date (decision 10).
+    let lines: Vec<String> = track_in(&first, "subtitle_0")
+        .into_iter()
+        .map(|b| String::from_utf8(b).expect("utf-8"))
+        .collect();
+    assert!(!lines.is_empty(), "a time stamp track");
+    for l in &lines {
+        assert!(l.starts_with("Clock not set: run 1, 00:00:"), "{l}");
+    }
     let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn each_segment_carries_the_time_stamp() {
+    let dir = temp("stamp");
+    let mut media = GstMedia::with_source(SOURCE).expect("gst");
+    let (tx, mut rx) = mpsc::channel(4096);
+    let cap = media
+        .start(
+            spec(false, Some(record_spec(&dir, Duration::from_secs(2)))),
+            tx,
+        )
+        .expect("start");
+    let seen = collect(&mut rx, Duration::from_millis(5300)).await;
+    assert!(seen.ended.is_empty(), "{:?}", seen.ended);
+    assert!(cap.stop().await, "end-of-stream finished the last segment");
+    assert!(seen.opened.len() >= 2, "segments: {:?}", seen.opened);
+    let mut all = Vec::new();
+    for p in &seen.opened {
+        assert!(frames_in(p) > 10, "{} still has its video", p.display());
+        let lines: Vec<String> = track_in(p, "subtitle_0")
+            .into_iter()
+            .map(|b| String::from_utf8(b).expect("utf-8"))
+            .collect();
+        assert!(!lines.is_empty(), "{} has a time stamp", p.display());
+        all.extend(lines);
+    }
+    // A line every 200 ms (the text changes once a second; this stamp
+    // counts calls) over ~5 s, in order. A line that spans a segment
+    // boundary may be written into both.
+    let n: Vec<u32> = all
+        .iter()
+        .map(|l| l.strip_prefix("stamp ").expect(l).parse().expect(l))
+        .collect();
+    assert!(n.windows(2).all(|w| w[0] <= w[1]), "in order: {n:?}");
+    let distinct = n.last().expect("lines") - n[0] + 1;
+    assert!((18..=32).contains(&distinct), "lines over ~5 s: {n:?}");
+    let _ = std::fs::remove_dir_all(dir);
 }

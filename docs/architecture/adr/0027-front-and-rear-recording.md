@@ -483,3 +483,47 @@ camera-manager, a lit and mostly still room, no fan
    the truck (the ceiling bites harder and the encoder works harder),
    the cab's heat with the fan (veryfast reached 82.6 °C without one), and
    both cameras recording at once.
+
+## Amendment: the time stamp, a subtitle track (2026-12-03)
+
+The owner asked for a date and time stamp on both cameras' recordings
+(2026-12-03) and chose a subtitle track over burning it into the picture:
+burning it in means decoding and re-encoding, about a core more for the
+front alone (amendment above), while a track costs nothing.
+
+1. **Every segment has a second track**, S_TEXT/UTF8 ("subrip" to
+   ffmpeg), beside the video as it comes: an `appsrc` into a subtitle pad
+   of `splitmuxsink`, so each segment gets the lines of its own time.
+   Players show it as a caption (VLC, mpv: subtitles on); the video is
+   untouched, so there is still no decoding for recording.
+2. **What it says follows decision 10**, as the names do: `2026-12-03
+   21:44:57 UTC` while the clock is trusted; otherwise `Clock not set: run
+   8, 00:12:34 since start` (the run in the names, the time since
+   camera-manager started), never a date. UTC, like the names and the
+   services; only the dashboard shows local time.
+3. **A line every 200 ms**, the text changing once a second.
+   `splitmuxsink` holds the video until every stream has reached its time,
+   so a line a second held the recording up to a second (the tests' frame
+   counts stalled); 200 ms keeps that wait short. About 7 kB a minute.
+4. **A stamp that can't be added never stops the recording.** The image
+   lacked gst-plugins-base's app plugin, and the first build on the Pi
+   refused to record at all; now it records video only and logs "recording
+   without a time stamp". The image recipe installs
+   `gstreamer1.0-plugins-base-app` (with `libgstapp-1.0-0`).
+5. **The front's names start up to 2 s late.** Its first stamp in segment
+   `b00008-s000001-20261203T214459Z` reads 21:44:57: the file is named when
+   `splitmuxsink` opens it, after the camera's first keyframe (one every
+   2 s), while the stamp is the time beside each frame. The rear (every
+   frame a keyframe) matched its name. The names are left as they are;
+   the stamp is the closer time.
+
+[SIM] `make linux-test` (tests/gst.rs: the track in each segment, in
+order, about five lines a second; an untrusted clock's text through the
+manager; recording without the app plugin). [BENCH] on the bench Pi, the
+app plugin installed by hand and camera-manager swapped in for the test:
+both cameras recorded with the stamp, a 60 s segment holding 1,800 frames
+and 300 lines, camera-manager ~1 % of one core; then the original binary
+and recording off were put back. The run's segments (b00008) are on the
+drive for retention. Not checked: how VLC or mpv on the owner's computer
+shows 200 ms lines (ffmpeg exports them as ordinary cues), and an export
+through "Recordings to USB".

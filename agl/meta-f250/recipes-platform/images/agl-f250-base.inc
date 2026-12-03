@@ -38,6 +38,7 @@ IMAGE_INSTALL += " \
     gstreamer1.0-plugins-good-multifile \
     gstreamer1.0-plugins-bad-videoparsersbad \
     gstreamer1.0-libav \
+    gstreamer1.0-plugins-base-app \
     gpsd \
     gpsd-conf \
     gpsd-udev \
@@ -126,6 +127,12 @@ IMAGE_INSTALL += " \
 # recipes carry LICENSE_FLAGS "commercial" (codec patents), which
 # agl-build.sh accepts for these two recipes only, as AGL's own
 # meta-agl-ic-container does.
+#
+# The time stamp in each recording (ADR-0027 amendment, 2026-12-03):
+# camera-manager writes it as a subtitle track from an appsrc, which is
+# gst-plugins-base's app plugin (gstreamer1.0-plugins-base-app, pulling
+# libgstapp-1.0-0). The image had neither; without them camera-manager
+# records video only and says so. Names from the build's deploy/rpm.
 
 # root's SSH key, from the build host (agl-build.sh puts the file's path in
 # site.conf). Root logs in with it; the release image has no other way in

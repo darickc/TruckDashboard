@@ -572,6 +572,11 @@ off the external hard disk on 2026-11-07; ADR-0004 amendment); it built AGL 22.0
       width (800×435, a 16:9 picture whole at 773×435) with no buttons; a tap anywhere closes it, camera-manager
       reading the touchscreen itself (`CAMERA_TAP_CLOSE`); the tap that opens a camera doesn't close it. Taps from a
       virtual touchscreen, not a finger; no reverse from the truck yet.
+      Re-encoding the rear to H.264 measured `[BENCH]` 2026-12-03 (ADR-0027 amendment, `agl/scripts/x264-bench.sh`):
+      x264 ultrafast with an 8 Mbit/s ceiling ~0.9 of a core, 3.6 GB an hour instead of 30.7; not built into
+      camera-manager. Time stamp `[BENCH]` 2026-12-03: a subtitle track in every segment, both cameras, UTC while the
+      clock is trusted and "Clock not set" otherwise (`stamp.rs`); `gstreamer1.0-plugins-base-app` in the image recipe
+      (installed by hand on the bench Pi), without it recording goes on video only.
       Clock trust `[SIM]` 2026-11-17 (ADR-0027 decision 10 amended): `RECORD_TRUST_CLOCK=always` names segments and
       applies the age limit on the clock as it reads, unless before 2026; default still network time, until H20 passes.
       Camera assignment and recording on screen `[SIM]` ([ADR-0029](architecture/adr/0029-settings-screen.md), 2026-11-11):

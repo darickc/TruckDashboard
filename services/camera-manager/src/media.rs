@@ -7,7 +7,8 @@
 //! - **display**: decodes and shows the picture in its own window
 //!   (`waylandsink`), only while the camera is on screen;
 //! - **record**: the camera's own MJPEG or H.264, as it comes, into Matroska
-//!   segments on the data drive, while the camera is set to record.
+//!   segments on the data drive, while the camera is set to record, with a
+//!   subtitle track holding the time stamp ([`crate::stamp`]).
 //!
 //! Two implementations:
 //!
@@ -27,6 +28,8 @@ use std::time::Duration;
 
 use camera_policy::Camera;
 use tokio::sync::mpsc;
+
+pub use crate::stamp::Stamp;
 
 /// Which branch of a capture an event is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,6 +77,9 @@ pub struct RecordSpec {
     /// drive is complete data (ADR-0027 decision 5).
     pub cluster: Duration,
     pub next_segment: NextSegment,
+    /// The time stamp's text, written once a second into a subtitle track
+    /// beside the video ([`crate::stamp`]). `None`: video only.
+    pub stamp: Option<Stamp>,
 }
 
 impl std::fmt::Debug for RecordSpec {
@@ -81,6 +87,7 @@ impl std::fmt::Debug for RecordSpec {
         f.debug_struct("RecordSpec")
             .field("segment", &self.segment)
             .field("cluster", &self.cluster)
+            .field("stamp", &self.stamp.is_some())
             .finish_non_exhaustive()
     }
 }

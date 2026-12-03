@@ -5,8 +5,13 @@
 //! v4l2src ! capsfilter (the camera's caps) ! tee
 //!   tee. ! queue (leaky) ! [h264parse] ! splitmuxsink (matroskamux)      recording, always
 //!   tee. ! queue (leaky) ! DECODER ! videoconvert ! identity ! SINK      display, while shown
+//! appsrc (text/x-raw, utf8) ! splitmuxsink.subtitle_0                    time stamp, while recording
 //! ```
 //!
+//! - The time stamp ([`crate::stamp`]) is a subtitle track in each segment,
+//!   from a thread of its own (the text changes once a second, pushed every
+//!   200 ms: [`STAMP_STEP`]), so the video is recorded as it comes and
+//!   nothing is decoded for it.
 //! - The recording branch keeps what the camera sends (decision 3), in
 //!   segments named by the loop ([`RecordSpec::next_segment`]) through
 //!   `splitmuxsink`'s `format-location` signal. Its `fragment-opened` and
@@ -32,7 +37,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc as std_mpsc};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// For tests that read segments back (a dev-dependency can't be optional).
 pub use gstreamer;
@@ -41,7 +46,7 @@ use gstreamer::prelude::*;
 use tokio::sync::mpsc;
 
 use crate::media::{
-    Branch, Capture, CaptureSpec, Encoding, Event, Media, StopFuture, encoding, recordable,
+    Branch, Capture, CaptureSpec, Encoding, Event, Media, Stamp, StopFuture, encoding, recordable,
     split_caps,
 };
 use crate::pipeline::FRAME_ELEMENT;
@@ -116,6 +121,9 @@ struct GstCapture {
     eos: Arc<Mutex<Option<std_mpsc::Sender<()>>>>,
     bus_stop: Arc<AtomicBool>,
     bus_thread: Option<std::thread::JoinHandle<()>>,
+    /// Pushes the time stamp once a second; ends with `bus_stop` or when
+    /// the pipeline stops taking buffers.
+    stamp_thread: Option<std::thread::JoinHandle<()>>,
 }
 
 fn element(factory: &str) -> Result<gst::Element, String> {
@@ -160,6 +168,7 @@ impl GstCapture {
         gst::Element::link_many([&src, &filter, &tee]).map_err(|e| e.to_string())?;
 
         let recording = spec.record.is_some();
+        let mut stamp_feed: Option<(gst::Element, Stamp)> = None;
         if let Some(rec) = &spec.record {
             let enc = recordable(&spec.caps)?;
             let queue = gst::ElementFactory::make("queue")
@@ -191,6 +200,7 @@ impl GstCapture {
             if enc == Encoding::H264 {
                 chain.push(element("h264parse")?);
             }
+            let split_el = split.clone();
             chain.push(split);
             pipeline.add_many(&chain).map_err(|e| e.to_string())?;
             gst::Element::link_many(&chain).map_err(|e| e.to_string())?;
@@ -202,6 +212,15 @@ impl GstCapture {
             // Count what leaves the queue toward the muxer.
             let q_src = queue.static_pad("src").ok_or("queue has no src")?;
             count_frames(&q_src, &events, generation, Branch::Record);
+            // After the video, so the video is the segment's first track.
+            // A stamp that can't be added never stops the recording: the
+            // video is what matters, and the segment names carry the time.
+            if let Some(stamp) = &rec.stamp {
+                match add_stamp_track(&pipeline, &split_el) {
+                    Ok(src) => stamp_feed = Some((src, stamp.clone())),
+                    Err(e) => eprintln!("[camera] recording without a time stamp: {e}"),
+                }
+            }
         }
         debug_assert!(encoding(camera_caps) != Encoding::Other || !recording);
 
@@ -239,6 +258,7 @@ impl GstCapture {
             eos,
             bus_stop,
             bus_thread: Some(bus_thread),
+            stamp_thread: None,
         };
         if spec.display {
             cap.add_display()?;
@@ -246,6 +266,19 @@ impl GstCapture {
         if let Err(e) = cap.pipeline.set_state(gst::State::Playing) {
             cap.teardown();
             return Err(format!("the pipeline wouldn't play: {e}"));
+        }
+        if let Some((src, stamp)) = stamp_feed {
+            let stop = cap.bus_stop.clone();
+            match std::thread::Builder::new()
+                .name(format!("gst-stamp-{generation}"))
+                .spawn(move || feed_stamps(&src, &stamp, &stop))
+            {
+                Ok(t) => cap.stamp_thread = Some(t),
+                Err(e) => {
+                    cap.teardown();
+                    return Err(format!("the time stamp's thread: {e}"));
+                }
+            }
         }
         Ok(cap)
     }
@@ -318,6 +351,9 @@ impl GstCapture {
         if let Some(t) = self.bus_thread.take() {
             let _ = t.join();
         }
+        if let Some(t) = self.stamp_thread.take() {
+            let _ = t.join();
+        }
     }
 }
 
@@ -367,6 +403,83 @@ impl Capture for GstCapture {
             .await
             .unwrap_or(false)
         })
+    }
+}
+
+/// The time stamp's track: an `appsrc` of UTF-8 text into a subtitle pad of
+/// `splitmuxsink`, which `matroskamux` writes as an S_TEXT/UTF8 track.
+/// Live and timestamped on arrival, so each line lands at the running time
+/// it was pushed, beside the video of that moment.
+/// On an error nothing is left in the pipeline, so it records video only.
+fn add_stamp_track(pipeline: &gst::Pipeline, split: &gst::Element) -> Result<gst::Element, String> {
+    let caps: gst::Caps = "text/x-raw,format=utf8"
+        .parse()
+        .map_err(|_| "bad text caps".to_string())?;
+    let src = gst::ElementFactory::make("appsrc")
+        .name("stamp")
+        .property("caps", &caps)
+        .property("is-live", true)
+        .property("do-timestamp", true)
+        .property_from_str("format", "time")
+        .build()
+        .map_err(|_| "GStreamer has no appsrc (gstreamer1.0-plugins-base-app)".to_string())?;
+    let src_pad = src.static_pad("src").ok_or("appsrc has no src pad")?;
+    let sink = split
+        .request_pad_simple("subtitle_%u")
+        .ok_or("splitmuxsink gave no subtitle pad")?;
+    let undo = |e: String| {
+        split.release_request_pad(&sink);
+        let _ = pipeline.remove(&src);
+        e
+    };
+    pipeline.add(&src).map_err(|e| undo(e.to_string()))?;
+    src_pad
+        .link(&sink)
+        .map_err(|e| undo(format!("time stamp link: {e:?}")))?;
+    Ok(src)
+}
+
+/// How often the stamp is pushed. `splitmuxsink` holds the video until
+/// every stream has reached its time, so a line a second held the video up
+/// to a second (the recording's frames stalled in the tests); a line every
+/// 200 ms keeps that wait short. The text still changes once a second.
+const STAMP_STEP: Duration = Duration::from_millis(200);
+
+/// Pushes the stamp now, then at each 200 ms step of the wall clock, each
+/// line lasting until the next, so a new second's text starts within a
+/// step of the second turning. Ends when `stop` is set or the pipeline
+/// refuses a buffer (end-of-stream, shutting down).
+fn feed_stamps(src: &gst::Element, stamp: &Stamp, stop: &AtomicBool) {
+    let step_ns = STAMP_STEP.as_nanos() as u64;
+    let to_next_step = || {
+        let sub = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| u64::from(d.subsec_nanos()))
+            .unwrap_or(0);
+        Duration::from_nanos(step_ns - sub % step_ns)
+    };
+    let mut wait = to_next_step();
+    loop {
+        let mut buf = gst::Buffer::from_mut_slice(stamp().into_bytes());
+        if let Some(b) = buf.get_mut() {
+            b.set_duration(gst::ClockTime::from_nseconds(wait.as_nanos() as u64));
+        }
+        let ret = src.emit_by_name::<gst::FlowReturn>("push-buffer", &[&buf]);
+        if ret != gst::FlowReturn::Ok {
+            return;
+        }
+        if stop.load(Ordering::Acquire) {
+            return;
+        }
+        std::thread::sleep(wait);
+        if stop.load(Ordering::Acquire) {
+            return;
+        }
+        wait = to_next_step();
+        if wait < STAMP_STEP / 4 {
+            // Woke just before a step turned: take the one after.
+            wait += STAMP_STEP;
+        }
     }
 }
 
