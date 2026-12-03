@@ -12,8 +12,12 @@
 # PI is an SSH destination; the user defaults to root. The packages are
 # f250-services, f250-dashboard and f250-system. Before installing, the Pi's
 # settings are saved to the data drive (f250-backup save --reason update).
-# rpm keeps a changed /etc/default/f250 (f250-system's CONFFILES) and writes
-# the new one beside it as .rpmnew.
+# A changed /etc/default/f250 is kept and the new defaults written beside it
+# as .rpmnew: by f250-system's own %pre and %post, since rpm on its own would
+# replace it (Yocto marks CONFFILES plain %config; bench-log 2026-12-03).
+# Packages built before b0ee453 have no such scriptlets (OLDER=1 back to
+# one), so this script does the same after rpm: an update never changes the
+# settings file.
 #
 # Keep the ignition on, or the Pi on bench power, until it finishes: after
 # ignition off the DCDC-USB cuts the power whatever rpm is doing
@@ -103,8 +107,14 @@ ssh "$PI" 'if command -v /opt/f250/bin/f250-backup >/dev/null; then
   fi'
 
 say "Install (keep the power on until this finishes)"
-ssh "$PI" "cd $REMOTE && rpm -U -v $opts *.rpm && rm -rf $REMOTE && systemctl daemon-reload" \
+ssh "$PI" "cd $REMOTE && cp -p /etc/default/f250 f250.before && rpm -U -v $opts *.rpm" \
   || die "rpm failed: the Pi may be half updated. Run make update again; if it won't boot, reflash"
+# The settings as they were before rpm, the new defaults as .rpmnew (above).
+ssh "$PI" "cd /etc/default && if ! cmp -s $REMOTE/f250.before f250; then
+    mv -f f250 f250.rpmnew && cp -p $REMOTE/f250.before f250 && echo '  /etc/default/f250 put back as it was'
+  fi
+  if [ -f f250.rpmsave ] && cmp -s f250.rpmsave f250; then rm -f f250.rpmsave; fi
+  rm -rf $REMOTE && systemctl daemon-reload"
 ssh "$PI" 'ls /etc/default/f250.rpmnew 2>/dev/null && echo "  /etc/default/f250 kept: compare it with the new defaults in /etc/default/f250.rpmnew" || true'
 
 if [[ "$REBOOT" == 1 ]]; then

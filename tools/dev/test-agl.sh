@@ -1273,6 +1273,7 @@ check "update: needs PI"                      "! env PI= bash $UP 2>&1 | grep -q
 mkdir -p "$T/rpms"; : >"$T/rpms/f250-services-0.1.369+git0+0123456789-r0.aarch64.rpm"
 check "update: all three packages or nothing" "[[ \"\$(PI=nowhere RPMS='$T/rpms' bash $UP 2>&1)\" == *'no f250-dashboard package in'* ]]"
 check "update: saves the settings, then installs" "[[ \$(grep -n 'f250-backup save --reason update' $UP | head -1 | cut -d: -f1) -lt \$(grep -n 'rpm -U -v' $UP | cut -d: -f1) ]]"
+check "update: the settings file as it was before rpm" "grep -q 'cp -p /etc/default/f250 f250.before && rpm -U -v' $UP && grep -q 'mv -f f250 f250.rpmnew && cp -p \$REMOTE/f250.before f250' $UP"
 check "update: checks first, and refuses an older build unless asked" "grep -q 'rpm -U --test' $UP && grep -q 'opts=\"--oldpackage\"' $UP && grep -q 'which is newer than' $UP"
 check "release image: rpm and its database, no dnf" "has_line $M/recipes-platform/images/agl-f250-release.bb 'FEATURE_PACKAGES_package-management = \"rpm\"' && ! sed -n '/IMAGE_FEATURES:remove/,/^\"/p' $M/recipes-platform/images/agl-f250-release.bb | grep -q package-management"
 # f250-system's %pre and %post keep a changed /etc/default/f250: Yocto marks

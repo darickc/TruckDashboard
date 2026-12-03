@@ -1,7 +1,9 @@
 # ADR 0056 — Booting from the NVMe, and updating the head unit in the truck
 
 - **Status:** Part 1 accepted and built (owner, 2026-12-03: "Build part
-  1"), `[SIM]` (`make agl-test`); not yet run on the Pi. Parts 2 and 3
+  1"), `[SIM]` (`make agl-test`) and `[BENCH]` on the bench Pi (bench-log
+  2026-12-03: two updates, the backups, a restore across a reboot); not yet
+  in the truck. Parts 2 and 3
   proposed: they need the owner's decisions (listed at the end) because
   they erase the data drive.
 - **Date:** 2026-12-01
@@ -62,8 +64,11 @@ owner.
    `rpm -U` them in one transaction, restart the head unit's running
    services and start its enabled timers (`REBOOT=1` reboots instead), and
    report any failed `f250-*` unit. An older build needs `OLDER=1`. A
-   changed `/etc/default/f250` is kept (`CONFFILES`), the new one written
-   as `.rpmnew`. Over SSH on home Wi-Fi in the driveway (the Pi joins it
+   changed `/etc/default/f250` is kept, the new one written as `.rpmnew`:
+   by `f250-system`'s `%pre` and `%post`, because Yocto writes `CONFFILES`
+   as plain `%config` (never `noreplace`), which on its own makes `rpm -U`
+   replace the file and keep the old one as `.rpmsave` (found on the bench,
+   2026-12-03). Over SSH on home Wi-Fi in the driveway (the Pi joins it
    from Settings, ADR-0052), with the ignition on: after ignition off the
    supply cuts power after OFFDELAY plus HARDOFF, whatever rpm is doing.
 4. **Settings kept on the data drive.** `f250-backup` (`agl/scripts/backup.sh`,
@@ -185,8 +190,13 @@ archive kept aside, no drive, one at a time), its units, the recipe and
 deploy wiring, the version scheme, the release image's rpm, and `make
 update`'s refusals. Checked in the build VM: the release image's
 `FEATURE_PACKAGES_package-management` is `rpm`, and the recipes' `PV` is
-`0.1.<n>+git`. Not yet on the Pi: an update from the hash-versioned
-packages, a restore across a reflash, the units' sandbox.
+`0.1.<n>+git`. `[BENCH]` (bench-log 2026-12-03): `make update` from the
+hash-versioned packages to build 370, then 371, with no `--oldpackage`; the
+settings file kept (after the first update showed rpm replacing it, fixed in
+`b0ee453`); the timer's backup in its sandbox, with the root-only files; a
+restore applied by `f250-backup-restore.service` 3.2 s into the boot. Not
+yet: an update in the truck, a power cut during one, a restore onto a
+freshly flashed card, the release image with rpm.
 
 Parts 2 and 3, when built: `make agl-test` for the scripts (the layout
 check, the install refusing its own disk); `[BENCH]`: boot order with and

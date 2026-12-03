@@ -4293,3 +4293,63 @@ nothing to use). It ran as a transient unit, with `NAV_GPSD=127.0.0.1:2948`.
   clock is on the image's America/Boise again until a receiver has a fix.
 - Not tested: a real receiver, a drive across a zone line, the lite data's
   error near a border.
+
+## 2026-12-03 — `make update` and `f250-backup` on the bench Pi (ADR-0056 part 1) [BENCH]
+
+Hardware: Pi 5 (board …ee:7f) with the 7" DSI panel, NVMe data drive
+(`DATA_DRIVE=1`, `/dev/nvme0n1p1` at `/var/lib/f250/storage`); on Wi-Fi at
+192.168.1.190 (`raspberrypi5.local`; the saved host key for that address is
+the Pi OS card's, so the name was used).
+Image: development image 58beac2, with services and dashboard 946fbfd
+installed by hand before this; then packages from `07ed300` (build 370) and
+`b0ee453` (build 371) by `make update`.
+Setup: the bench's live CAN settings in `/etc/default/f250` (adapter not
+plugged in), real GPS, the cameras' caps lines.
+
+Result:
+
+- **Versions.** `rpm -U --test` took `0.1.370+git0+07ed300767` as newer than
+  the installed `0.1+git0+946fbfd313` and `0.1+git0+58beac2961`, with no
+  `--oldpackage`; 371 over 370 likewise.
+- **Settings replaced by the first update (found, fixed).** Build 370's
+  `rpm -U` printed `warning: /etc/default/f250 saved as
+  /etc/default/f250.rpmsave` and installed the defaults: Yocto's
+  `package_rpm.bbclass` writes `CONFFILES` as plain `%config` (`rpm -q
+  --qf '[%{FILEFLAGS:fflags} %{FILENAMES}\n]'` shows `c`, no `n`). The
+  services restarted on the defaults; the bench settings were copied back
+  from `.rpmsave` (identical to a tar taken before, `cmp`) and the services
+  restarted again, within about a minute. Fixed in `b0ee453`: `f250-system`'s
+  `%pre` copies the file aside and `%post` puts it back with the defaults as
+  `.rpmnew`; `make update` also puts it back after rpm.
+- **371 over 370:** `/etc/default/f250`'s sha256 the same before and after;
+  the leftover `.rpmsave` (identical) removed by the new `%post`; no
+  `.rpmnew` (the defaults didn't change between the builds). The swap
+  itself, run on the Pi with the installed package's `%pre`/`%post`
+  (`rpm -q --qf %{PREIN}`) against a scratch root: settings kept, defaults
+  in `.rpmnew`.
+- `make update` restarted 14 running `f250-*` services and started
+  `f250-backup.timer`; no `f250-*` unit failed after either update.
+- **Backup.** The timer's first run (sandboxed service): `saved
+  20261203T201311Z-daily (273 paths, 2036 KiB)`, with the bench settings,
+  the root-only SSH host key (0600) and `/var/lib/bluetooth` (0700). 226 of
+  the 273 paths were flutter-auto's Skia shader cache
+  (`.flutter-auto/flutter_engine/<engine>/skia/`); left out from `b0ee453`:
+  the next daily run saved 132 KiB, no `flutter_engine` path. `make update`
+  saved `…-update` before installing.
+- **Restore across a reboot.** A marker line appended to
+  `/etc/default/f250` and `/var/lib/f250-power/display` set to 0644, then
+  `f250-backup restore 20261203T201311Z-daily --yes`: staged, rebooted;
+  `f250-backup-restore.service` ran at 3.2 s and finished at 4.3 s
+  (`restored the settings from 20261203T201311Z-daily`), before the head
+  unit's services. Marker gone, mode 660 `f250:f250` again, `pending/` gone,
+  `adopted` written; gateway, dashboard, camera-manager and navigation
+  active, no failed unit.
+
+Verdict: works — updating without reflashing, the version order, the
+settings kept across an rpm upgrade, the daily and pre-update backups, and a
+restore applied early in the boot, on one Pi on bench power. Not tested: an
+update in the truck (Wi-Fi in the driveway, ignition), a power cut during an
+update, a restore onto a freshly flashed card (other user IDs), the release
+image's rpm (built, not flashed).
+Backups of the Pi before this: `/var/lib/f250-staging-07ed300/before.tar`
+(`/etc/default`, `/etc/systemd/system`, `/opt/f250`).
