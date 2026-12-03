@@ -157,8 +157,8 @@ them, and restarts the head unit's running services (`REBOOT=1` reboots
 instead). A changed `/etc/default/f250` is kept; the new defaults land
 beside it as `/etc/default/f250.rpmnew`. (`f250-system` does that itself:
 Yocto marks the file plain `%config`, so `rpm -U` alone would install the
-defaults over it and keep yours as `.rpmsave`; bench-log 2026-12-03.) An older build is refused unless
-`OLDER=1`. Since ADR-0056 the packages' versions carry the commit's number
+defaults over it and keep yours as `.rpmsave`; bench-log 2026-12-03.) An
+older build is refused unless `OLDER=1`. Since ADR-0056 the packages' versions carry the commit's number
 (`0.1.<n>+git0+<hash>`), so `rpm` orders them; packages built before it need
 nothing special, as the new numbering sorts after theirs.
 
