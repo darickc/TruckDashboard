@@ -362,11 +362,8 @@ MJPEG bitrates depend heavily on the scene and the camera's quality setting.
    veryfast, 720p, and with a display branch) and reports CPU, temperature,
    clock, frames written and GB an hour. The development image gets
    `x264enc` from meta-f250's gst-plugins-ugly bbappend; the bench Pi has
-   it by `rpm -i`. The first run on the bench Pi gave no usable numbers:
-   the rear adapter sent a flat dark frame (no camera picture), so the
-   encoder had nothing to do, and a reboot from another session stopped it
-   partway. To repeat with the camera connected and pointed at a lit scene
-   that moves.
+   it by `rpm -i`. *Done for the rear camera on a still scene:* see the
+   amendment of 2026-12-03 below.
 3. Two cameras at once, on one USB controller and on two. *One controller
    done (above).*
 4. Pull the power mid-segment, several times: is the cut segment playable,
@@ -449,3 +446,40 @@ run at 1920×1080 30 fps (owner, 2026-11-29). Bench numbers:
    (`x264enc`, decision 3's option) stays off until the bench shows the
    headroom; a lower rear resolution is the cheaper lever if 8 hours is
    too short.
+
+## Amendment: re-encoding the rear camera, measured (2026-12-03)
+
+`agl/scripts/x264-bench.sh` on the bench Pi, the rear camera's 1080p30
+MJPEG decoded and re-encoded with x264 beside the dashboard, gateway and
+camera-manager, a lit and mostly still room, no fan
+([bench-log](../../hardware/bench-log.md) 2026-12-03). [BENCH]
+
+| Rear camera recorded as | CPU, of one core | GB an hour |
+|---|---|---|
+| MJPEG as it comes (today) | 0.01 | 30.7 |
+| H.264 ultrafast, 8 Mbit/s ceiling | 0.9 | 3.6 |
+| H.264 ultrafast, CRF 23 alone (24 Mbit/s) | 1.1 | 10.7 |
+| H.264 superfast, CRF 23 | 2.1 | 8.4 |
+| H.264 veryfast, CRF 23 | 3.65 (93 % of the Pi) | 7.8 |
+| H.264 ultrafast 720p30, CRF 23 | 0.6 | 7.1 |
+
+1. **What it shows.** Decision 3's option fits: ultrafast with a bit-rate
+   ceiling costs about a quarter of the Pi and cuts the rear's recording
+   about eightfold. The slower presets aren't worth it: two to four times
+   the CPU for files a fifth smaller. No frame was dropped, and a display
+   branch on the same decode kept 30 fps, so the reverse view isn't held
+   up by the encoder.
+2. **A ceiling, not CRF alone.** This camera's picture is grainy, and CRF
+   23 spends 17–24 Mbit/s on it. Side by side, a 2 Mbit/s ceiling smears
+   flat areas, 4 still blocks them, 8 looks close to the MJPEG on a still
+   scene. Retention at 8 Mbit/s: rear 3.6 + front ~1 GB an hour, so
+   `RECORD_MAX_GB=250` holds about 54 hours of driving, and the age limit
+   decides again (decision 7).
+3. **x264enc's `bitrate` is the ceiling even in `pass=qual`** (default
+   2048 kbit/s): camera-manager has to set it.
+4. **Not decided:** making H.264 the rear's default needs camera-manager's
+   re-encode option (not built), the plugin in the release image (it's in
+   the development image only), and the open checks: a moving scene from
+   the truck (the ceiling bites harder and the encoder works harder),
+   the cab's heat with the fan (veryfast reached 82.6 °C without one), and
+   both cameras recording at once.

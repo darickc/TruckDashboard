@@ -41,6 +41,9 @@
 #   OUT       where the recordings go (/var/lib/f250/storage/x264-bench, on the
 #             data drive; MJPEG is ~500 MB a minute, so not a tmpfs)
 #   CRF       x264's constant quality (pass=qual, quantizer=; 23, x264's default)
+#   MAXRATE   x264's bit-rate ceiling in kbit/s (25000). x264enc's
+#             `bitrate` (default 2048) is the VBV ceiling even in constant
+#             quality, so without it every case comes out at ~2 Mbit/s
 #   KEYINT    frames between keyframes (30: one a second)
 #   TUNE      x264enc tune (empty; zerolatency drops lookahead and B-frames:
 #             less video held in memory when the power goes, bigger files)
@@ -61,10 +64,10 @@
 #
 # Status: [SIM] runs in Docker (Debian trixie's GStreamer 1.26) with
 # SRC=videotestsrc, 2026-12-03: every case records, reads back 30 fps and
-# reports. [BENCH] runs on the bench Pi (AGL 22.0.1, 2026-12-03), but that
-# run had no camera picture (a flat dark frame), so it measured nothing
-# useful. Point the camera at a lit, moving scene: a dark or still picture
-# makes x264 look far cheaper than it is.
+# reports. [BENCH] on the bench Pi (AGL 22.0.1, 2026-12-03; bench-log
+# 2026-12-03), the rear camera on a lit, mostly still room. A dark or still
+# picture makes x264 look cheaper than it is: the MJPEG-rate warning catches a
+# missing picture, not a still one.
 set -uo pipefail
 
 DURATION="${DURATION:-60}"
@@ -73,13 +76,14 @@ REST="${REST:-20}"
 OUT="${OUT:-/var/lib/f250/storage/x264-bench}"
 CRF="${CRF:-23}"
 KEYINT="${KEYINT:-30}"
+MAXRATE="${MAXRATE:-25000}"
 TUNE="${TUNE:-}"
 SRC="${SRC:-}"
 CASES="${CASES:-mjpeg ultrafast superfast veryfast ultrafast-720 ultrafast-view}"
 
 die() { echo "x264-bench: $*" >&2; exit 1; }
 num() { [[ "$2" =~ ^[0-9]+$ ]] || die "$1 must be a whole number: $2"; }
-num DURATION "$DURATION"; num WARMUP "$WARMUP"; num REST "$REST"; num CRF "$CRF"; num KEYINT "$KEYINT"
+num DURATION "$DURATION"; num WARMUP "$WARMUP"; num REST "$REST"; num CRF "$CRF"; num KEYINT "$KEYINT"; num MAXRATE "$MAXRATE"
 (( DURATION > WARMUP + 2 )) || die "DURATION must be more than WARMUP + 2"
 for c in $CASES; do
   [[ " mjpeg ultrafast superfast veryfast ultrafast-720 ultrafast-view " == *" $c "* ]] || die "unknown case: $c"
@@ -134,7 +138,7 @@ freq_mhz() { [[ -r "$FREQ_FILE" ]] && awk '{ printf "%d", $1 / 1000 }' "$FREQ_FI
 x264() {
   local preset="$1" tune=""
   [[ -n "$TUNE" ]] && tune=" tune=$TUNE"
-  echo "queue leaky=downstream max-size-buffers=30 max-size-bytes=0 max-size-time=0 ! videoconvert ! video/x-raw,format=I420 ! x264enc speed-preset=$preset pass=qual quantizer=$CRF key-int-max=$KEYINT$tune ! h264parse"
+  echo "queue leaky=downstream max-size-buffers=30 max-size-bytes=0 max-size-time=0 ! videoconvert ! video/x-raw,format=I420 ! x264enc speed-preset=$preset pass=qual quantizer=$CRF bitrate=$MAXRATE key-int-max=$KEYINT$tune ! h264parse"
 }
 
 pipeline() {
@@ -172,7 +176,7 @@ read_back() {
 RESULTS="$OUT/results.tsv"
 {
   echo "# x264-bench $(date -u +%Y-%m-%dT%H:%M:%SZ) on $(uname -n), $(uname -r)"
-  echo "# device $DEV, DURATION=$DURATION WARMUP=$WARMUP CRF=$CRF KEYINT=$KEYINT TUNE=${TUNE:-none}"
+  echo "# device $DEV, DURATION=$DURATION WARMUP=$WARMUP CRF=$CRF MAXRATE=$MAXRATE KEYINT=$KEYINT TUNE=${TUNE:-none}"
   echo "# image: $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}"; cat /etc/f250-build 2>/dev/null)"
   echo "# load before: $(cut -d' ' -f1-3 /proc/loadavg); temp $(temp_c) C"
   for u in f250-dashboard f250-gateway f250-camera-manager; do

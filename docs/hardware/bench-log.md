@@ -4353,3 +4353,69 @@ update, a restore onto a freshly flashed card (other user IDs), the release
 image's rpm (built, not flashed).
 Backups of the Pi before this: `/var/lib/f250-staging-07ed300/before.tar`
 (`/etc/default`, `/etc/systemd/system`, `/opt/f250`).
+
+## 2026-12-03 — Re-encoding the rear camera's MJPEG to H.264 with x264 (ADR-0027) [BENCH]
+
+The AGL card in the bench board (192.168.1.190), development image with
+this day's updates, the dashboard, gateway and camera-manager running
+(camera-manager idle: recording off, no camera shown). `x264enc`
+(`gstreamer1.0-plugins-ugly-x264` and `libx264-165`, built in the VM from
+8169f9c's bbappend) installed by hand with `rpm -i`. The rear camera
+(AHD 1080p through the MACROSILICON adapter, `/dev/video0`) looked at a lit
+room: mostly still, the window bright. **No fan** on this board.
+
+Run with `agl/scripts/x264-bench.sh` from the Mac (`ssh root@… 'bash -s' <
+…`): each case records 60 s, CPU counted after a 5 s warm-up. x264: CRF 23
+(`pass=qual quantizer=23`), a keyframe every 30 frames, no tune. jpegdec's
+output was I420, so no conversion. Every case wrote 30 fps: no frame
+dropped by the encoder's leaky queue.
+
+**x264enc's `bitrate` caps constant quality.** The first run gave 2.1
+Mbit/s for every preset and size: the file's x264 header said `crf=23.0
+vbv_maxrate=2048`. x264enc's `bitrate` (default 2048 kbit/s) is the VBV
+ceiling in `pass=qual` too. The script now sets it (`MAXRATE`, 25000 by
+default) and the cases were run again.
+
+| Case (1080p30 unless noted) | Ceiling, Mbit/s | GStreamer process, % of one core | Whole Pi, % of 4 cores | Mbit/s | GB an hour | SoC max °C |
+|---|---|---|---|---|---|---|
+| MJPEG as it comes | — | 1 | 2 | 68.2 | 30.7 | 57.9 |
+| ultrafast | 2 (x264enc's default) | 85 | 24 | 2.1 | 0.93 | 60.6 |
+| ultrafast | 4 | 88 | 24 | 4.0 | 1.81 | 71.0 |
+| ultrafast | 8 | 90 | 25 | 8.1 | 3.63 | 72.2 |
+| ultrafast | 25 (CRF decides) | 108 | 30 | 23.7 | 10.7 | 67.2 |
+| superfast | 25 | 207 | 54 | 18.7 | 8.40 | 72.7 |
+| veryfast | 25 | 365 | 93 | 17.4 | 7.81 | 82.6 |
+| ultrafast, 720p30 (the camera's mode) | 25 | 60 | 17 | 15.8 | 7.10 | 73.2 |
+| ultrafast with a display branch | 25 | 111 | 29 | 24.6 | 11.1 | 73.2 |
+
+With the 2 Mbit/s ceiling: superfast 124 %, veryfast 181 %, 720p 46 %,
+ultrafast with the display branch 85 % (all ~2.1 Mbit/s).
+
+- The process figures include `jpegdec` (about 33–42 % of one core,
+  2026-11-10 and 2026-11-29).
+- **The view isn't slowed:** the display branch (one jpegdec feeding both,
+  fpsdisplaysink into fakesink) averaged 29.95 fps while ultrafast encoded.
+  The compositor's share of showing it isn't in these numbers.
+- **Heat:** the cases ran one after another with 20 s between, so each
+  started warmer (55 → 70 °C); compare the temperatures loosely. veryfast
+  reached 82.6 °C. The lowest clock seen was the idle governor's 1.5 GHz;
+  during veryfast it stayed at 2.4 GHz, so no throttling showed in that
+  minute.
+- **Picture** (the last frame of each file, a 480×320 crop at full size,
+  compared side by side): the 2 Mbit/s ceiling smears and blocks the flat
+  wall; 4 Mbit/s still blocks it; 8 Mbit/s and the uncapped files look
+  close to the MJPEG. This camera's picture is grainy, which is why CRF 23
+  needs 17–24 Mbit/s.
+- Memory: 574 MB used of 8 GB during the runs.
+
+Not measured: a moving scene (driving gives the encoder more to do and
+makes a ceiling bite harder), the truck cab's heat, the fan, both cameras
+recording at once, and camera-manager doing it (it has no re-encode option
+yet; this was gst-launch beside it). The recordings were deleted
+afterwards; the x264 packages stay installed.
+
+Verdict: re-encoding the rear camera live fits. ultrafast at 1080p30 with
+an 8 Mbit/s ceiling costs about 0.9 of a core (a quarter of the Pi) and
+records 3.6 GB an hour instead of 30.7, with a picture close to the MJPEG
+on a still scene. The slower presets cost two to four times the CPU for
+smaller files at the same CRF, and veryfast took the whole Pi.
