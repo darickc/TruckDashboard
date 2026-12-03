@@ -103,11 +103,36 @@ do_install() {
     echo "F250_BUILD=${F250_BUILD}" >>${D}${sysconfdir}/f250-release
 }
 
-pkg_postinst:${PN}() {
-    chgrp systemd-journal $D${localstatedir}/lib/journal
+# Your settings: an upgrade keeps them. Yocto's rpm packaging marks CONFFILES
+# plain %config, never %config(noreplace), so rpm -U installs the new
+# defaults over a changed /etc/default/f250 and moves yours to .rpmsave
+# (bench-log 2026-12-03). The copy taken before the upgrade goes back after
+# it, and the new defaults go beside it as .rpmnew (ADR-0056). Nothing to do
+# when the image is built: there is no file yet.
+pkg_preinst:${PN}() {
+    cf=$D${sysconfdir}/default/f250
+    if [ -f $cf ]; then
+        cp -p $cf $cf.f250-upgrade
+    fi
 }
 
-# Your settings: an upgrade keeps them.
+pkg_postinst:${PN}() {
+    chgrp systemd-journal $D${localstatedir}/lib/journal
+    cf=$D${sysconfdir}/default/f250
+    if [ -f $cf.f250-upgrade ]; then
+        if cmp -s $cf.f250-upgrade $cf; then
+            rm -f $cf.f250-upgrade
+        else
+            mv -f $cf $cf.rpmnew
+            mv -f $cf.f250-upgrade $cf
+            echo "f250-system: kept your /etc/default/f250; the new defaults are in /etc/default/f250.rpmnew"
+        fi
+        if [ -f $cf.rpmsave ] && cmp -s $cf.rpmsave $cf; then
+            rm -f $cf.rpmsave
+        fi
+    fi
+}
+
 CONFFILES:${PN} = "${sysconfdir}/default/f250"
 
 FILES:${PN} = "${sysconfdir} /opt/f250 ${localstatedir}/lib/journal \

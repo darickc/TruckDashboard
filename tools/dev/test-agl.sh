@@ -1205,6 +1205,9 @@ settings_root() {   # settings_root <dir>: a root with settings, a cache, a big 
   echo 'DATA_DRIVE=1' >"$r/etc/default/f250"
   echo '{"units":"metric"}' >"$r/var/lib/f250-dashboard/settings.json"
   echo cached >"$r/var/lib/f250-dashboard/.cache/shader"
+  mkdir -p "$r/var/lib/f250-dashboard/.flutter-auto/flutter_engine/0123abcd/skia"
+  echo shader >"$r/var/lib/f250-dashboard/.flutter-auto/flutter_engine/0123abcd/skia/0a1b"
+  echo on >"$r/var/lib/f250-dashboard/.flutter-auto/accessibility"
   head -c 6000000 /dev/zero >"$r/var/lib/f250-audio/big.bin"
   echo 'Passphrase=x' >"$r/var/lib/connman/wifi_home/settings"; chmod 0600 "$r/var/lib/connman/wifi_home/settings"
   echo key >"$r/etc/ssh/ssh_host_ed25519_key"
@@ -1217,7 +1220,7 @@ B1="$B/drive/backup/20261201T080000Z-daily"
 check "daily, nothing on the drive yet: saved"   "[[ -f '$B1/files.tar' && -f '$B1/owners' ]] && grep -q 'saved 20261201T080000Z-daily' '$T/bk1.out'"
 tar -tf "$B1/files.tar" >"$T/bk1.list" 2>/dev/null || true
 check "saves the settings, the Wi-Fi, the host keys" "grep -qx 'etc/default/f250' '$T/bk1.list' && grep -qx 'var/lib/f250-dashboard/settings.json' '$T/bk1.list' && grep -qx 'var/lib/connman/wifi_home/settings' '$T/bk1.list' && grep -qx 'etc/ssh/ssh_host_ed25519_key' '$T/bk1.list'"
-check "not caches, big files or the data"   "! grep -q '\.cache' '$T/bk1.list' && ! grep -q 'big.bin' '$T/bk1.list' && ! grep -q 'telemetry' '$T/bk1.list' && grep -q 'left out var/lib/f250-audio/big.bin' '$T/bk1.out'"
+check "not caches, big files or the data"   "! grep -q '\.cache' '$T/bk1.list' && ! grep -q 'flutter_engine' '$T/bk1.list' && grep -q '.flutter-auto/accessibility' '$T/bk1.list' && ! grep -q 'big.bin' '$T/bk1.list' && ! grep -q 'telemetry' '$T/bk1.list' && grep -q 'left out var/lib/f250-audio/big.bin' '$T/bk1.out'"
 check "owners and modes by name, directories too" "grep -q '^d [^ ]*:[^ ]* 755 var/lib/connman/wifi_home$' '$B1/owners' && grep -q '^f [^ ]*:[^ ]* 600 var/lib/connman/wifi_home/settings$' '$B1/owners'"
 check "the release it came from"            "grep -qx 'F250_SRCREV=0123456789abcdef' '$B1/release'"
 check "root only: 0700 directory, 0600 files" "[[ \"\$(ls -ld '$B/drive/backup' | cut -c1-10)\" == drwx------ && \"\$(ls -l '$B1/owners' | cut -c1-10)\" == -rw------- ]]"
@@ -1272,6 +1275,32 @@ check "update: all three packages or nothing" "[[ \"\$(PI=nowhere RPMS='$T/rpms'
 check "update: saves the settings, then installs" "[[ \$(grep -n 'f250-backup save --reason update' $UP | head -1 | cut -d: -f1) -lt \$(grep -n 'rpm -U -v' $UP | cut -d: -f1) ]]"
 check "update: checks first, and refuses an older build unless asked" "grep -q 'rpm -U --test' $UP && grep -q 'opts=\"--oldpackage\"' $UP && grep -q 'which is newer than' $UP"
 check "release image: rpm and its database, no dnf" "has_line $M/recipes-platform/images/agl-f250-release.bb 'FEATURE_PACKAGES_package-management = \"rpm\"' && ! sed -n '/IMAGE_FEATURES:remove/,/^\"/p' $M/recipes-platform/images/agl-f250-release.bb | grep -q package-management"
+# f250-system's %pre and %post keep a changed /etc/default/f250: Yocto marks
+# it plain %config, so rpm -U itself installs the new defaults over it and
+# moves it to .rpmsave (bench-log 2026-12-03). Run the recipe's scriptlets
+# against a scratch root, with rpm's file step in between done by hand.
+scriptlet() {   # scriptlet preinst|postinst: the recipe's function body, chgrp left out
+  sed -n "/^pkg_$1:\${PN}() {\$/,/^}\$/p" $M/recipes-f250/f250-system/f250-system.bb \
+    | sed '1d;$d' | grep -v chgrp | sed 's/\${sysconfdir}/\/etc/g; s/\${localstatedir}/\/var/g'
+}
+upgrade() {     # upgrade <root> replaced|kept|fresh: %pre, rpm's file step, %post
+  local d="$1" cf="$1/etc/default/f250"
+  mkdir -p "$d/etc/default"
+  [[ "$2" == fresh ]] || echo 'TRANSPORT=can' >"$cf"
+  D="$d" sh -e -c "$(scriptlet preinst)" || return 1
+  case "$2" in
+    replaced) mv "$cf" "$cf.rpmsave"; echo 'TRANSPORT=sim' >"$cf" ;;
+    fresh)    echo 'TRANSPORT=sim' >"$cf" ;;
+  esac
+  D="$d" sh -e -c "$(scriptlet postinst)" >/dev/null
+}
+check "f250-system: has both scriptlets" "[[ -n \"\$(scriptlet preinst)\" && -n \"\$(scriptlet postinst)\" ]]"
+check "f250-system: an upgrade that replaced the settings puts them back" \
+  "upgrade '$T/up1' replaced && has_line '$T/up1/etc/default/f250' TRANSPORT=can && has_line '$T/up1/etc/default/f250.rpmnew' TRANSPORT=sim && [[ ! -e '$T/up1/etc/default/f250.rpmsave' && ! -e '$T/up1/etc/default/f250.f250-upgrade' ]]"
+check "f250-system: an upgrade that kept them leaves nothing behind" \
+  "upgrade '$T/up2' kept && has_line '$T/up2/etc/default/f250' TRANSPORT=can && [[ \$(ls '$T/up2/etc/default') == f250 ]]"
+check "f250-system: the image build installs the defaults" \
+  "upgrade '$T/up3' fresh && has_line '$T/up3/etc/default/f250' TRANSPORT=sim && [[ \$(ls '$T/up3/etc/default') == f250 ]]"
 check "build-vm: passes TARGET into the VM" "grep -q 'for v in TARGET FEATURES F250_ALLOW_DIRTY' tools/dev/build-vm.sh"
 check "build-vm: copies this commit's three packages" "grep -q 'aarch64/f250-services aarch64/f250-dashboard noarch/f250-system' tools/dev/build-vm.sh && grep -q 'update: ## ' Makefile"
 

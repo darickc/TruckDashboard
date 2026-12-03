@@ -13,11 +13,12 @@
 # What is saved: /etc/default/f250; the services' state directories
 # (/var/lib/f250-dashboard, -camera, -power, -audio, -nav); the Wi-Fi networks
 # (/var/lib/connman) and Bluetooth pairings (/var/lib/bluetooth); the SSH host
-# keys. Not the data (/var/lib/f250: the telemetry database, traffic logs) and
-# not caches (.cache) or files over 5 MiB. Each backup is a directory in
-# /var/lib/f250/storage/backup/: files.tar, owners (each path's user, group
-# and mode, by name: a new image may number its users differently) and the
-# release it came from. Root only (0700); the Wi-Fi passwords and pairing keys
+# keys. Not the data (/var/lib/f250: the telemetry database, traffic logs),
+# not caches (.cache, and flutter-auto's shader cache in
+# .flutter-auto/flutter_engine, rebuilt for each engine) and not files over
+# 5 MiB. Each backup is a directory in /var/lib/f250/storage/backup/:
+# files.tar, owners (each path's user, group and mode, by name: a new image
+# may number its users differently) and the release it came from. Root only (0700); the Wi-Fi passwords and pairing keys
 # are in it, as they are on the card.
 #
 # A backup identical to the newest one is not kept. The newest 60 are kept
@@ -100,7 +101,7 @@ collect() {
     cd "$ROOT/"
     for rel in "${SETTINGS[@]}" etc/ssh/ssh_host_*; do
       [[ -e "$rel" ]] || continue
-      find "$rel" -name .cache -prune -o \( -type d -o -type f -o -type l \) -print
+      find "$rel" \( -name .cache -o -path '*/.flutter-auto/flutter_engine' \) -prune -o \( -type d -o -type f -o -type l \) -print
     done
   ) | while IFS= read -r rel; do
     p="$ROOT/$rel"
