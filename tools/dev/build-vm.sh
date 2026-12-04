@@ -107,14 +107,19 @@ case "$CMD" in
     . agl/configurations/vimba.env
     vhome="$(in_vm printenv HOME)"
     deploy="$vhome/agl/$AGL_BRANCH-$AGL_RELEASE/build-$AGL_MACHINE/tmp/deploy/images/$AGL_MACHINE"
-    rev="$(in_vm sed -n 's/^F250_SRCREV = "\(.......\).*/\1/p' "$vhome/agl/$AGL_BRANCH-$AGL_RELEASE/build-$AGL_MACHINE/conf/site.conf")"
     mkdir -p build/agl
     for img in agl-f250 agl-f250-release; do
       src="$(in_vm readlink -f "$deploy/$img-$AGL_MACHINE.rootfs.wic.zst" 2>/dev/null || true)"
       [[ -n "$src" ]] && in_vm test -f "$src" || { echo "  $img: not built"; continue; }
+      # Named by the commit in the image's own f250-system package: a build of
+      # one image leaves the other's last image in place, built from an older
+      # commit than site.conf now names.
+      limactl copy "$NAME:${src%.wic.zst}.manifest" build/agl/.manifest.part
+      rev="$(sed -n 's/^f250-system .*+git0+\([0-9a-f]\{7\}\).*/\1/p' build/agl/.manifest.part)"
+      [[ -n "$rev" ]] || { rev="${src##*rootfs-}"; rev="${rev%%.*}"; }
       out="build/agl/$img-$AGL_RELEASE-$rev"
+      mv build/agl/.manifest.part "$out.manifest"
       limactl copy "$NAME:$src" "$out.wic.zst"
-      limactl copy "$NAME:${src%.wic.zst}.manifest" "$out.manifest"
       zstd -dqf --rm "$out.wic.zst" -o "$out.wic"
       say "$out.wic ($(shasum -a 256 "$out.wic" | cut -c1-16)…)"
     done ;;

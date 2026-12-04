@@ -155,7 +155,8 @@ owner.
 
 - Part 1 alone: updates without reflashing, newer-only installs, settings
   that survive a reflash. Still exposed to a power cut during `rpm -U`.
-- The release image is a few MB bigger (rpm and its database).
+- The release image is bigger by rpm and its database (`rpmdb.sqlite`,
+  19 MB in build 378).
 - Other services check the drive with `mountpoint` inside a sandbox whose
   `ReadWritePaths` names it (the recorder, the gateway's start script). If
   systemd's bind mount makes that true without the drive, they would write
@@ -194,9 +195,15 @@ update`'s refusals. Checked in the build VM: the release image's
 hash-versioned packages to build 370, then 371, with no `--oldpackage`; the
 settings file kept (after the first update showed rpm replacing it, fixed in
 `b0ee453`); the timer's backup in its sandbox, with the root-only files; a
-restore applied by `f250-backup-restore.service` 3.2 s into the boot. Not
-yet: an update in the truck, a power cut during one, a restore onto a
-freshly flashed card, the release image with rpm.
+restore applied by `f250-backup-restore.service` 3.2 s into the boot.
+Built 2026-12-03, not flashed: the release image with rpm
+(`agl-f250-release-22.0.1-a07445f.wic`, build 378). Its manifest adds
+`rpm`, `rpm-archive`, `rpm-sign` and `libarchive` to the last release image
+(c0cc471) and has no dnf or Python. Its root file system, read with
+debugfs, has `/var/lib/rpm/rpmdb.sqlite`, `/usr/bin/rpm`, `/etc/f250-release`
+at build 378 and root's password locked. Not yet: that image on a card and
+updated with `make update`, an update in the truck, a power cut during
+one, a restore onto a freshly flashed card.
 
 Parts 2 and 3, when built: `make agl-test` for the scripts (the layout
 check, the install refusing its own disk); `[BENCH]`: boot order with and
