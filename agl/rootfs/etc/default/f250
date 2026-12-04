@@ -188,13 +188,15 @@ RECORD_UNCLEAN_PROTECT_MIN=5
 RECORD_CLIP_BEFORE_S=120
 RECORD_CLIP_AFTER_S=60
 # RECORD_TRUST_CLOCK  synchronized | always. When recordings are named with
-#            the time and old ones deleted by age (ADR-0027 decision 10).
-#            synchronized (empty): only while the system reports network time,
-#            which never comes in the truck without Wi-Fi. always: the clock as
-#            it reads, unless before 2026; set it once the RTC cell holds the
-#            time across a parked night with the power cut (H20), alongside
-#            DISPLAY_TRUST_CLOCK. After editing: systemctl restart f250-camera-manager
-RECORD_TRUST_CLOCK=
+#            the time, stamped with the date, and old ones deleted by age
+#            (ADR-0027 decision 10). synchronized (empty): only while the
+#            system reports network or GPS time. always: the clock as it
+#            reads, unless before 2026. always is the owner's choice
+#            (2026-12-03), with no RTC connected: the clock is set once the
+#            head unit is installed, and until GPS sets it after a cold start
+#            the date can be the last shutdown's. After editing: systemctl
+#            restart f250-camera-manager
+RECORD_TRUST_CLOCK=always
 # Navigation (Phase 6.4, ADR-0030). After editing: systemctl restart f250-navigation
 # NAV_GPSD     gpsd's address (empty: 127.0.0.1:2947). gpsd owns the receiver.
 # NAV_SIMULATE 1: a simulated receiver instead of gpsd, labelled simulated on

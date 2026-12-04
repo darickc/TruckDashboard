@@ -527,3 +527,33 @@ and recording off were put back. The run's segments (b00008) are on the
 drive for retention. Not checked: how VLC or mpv on the owner's computer
 shows 200 ms lines (ffmpeg exports them as ordinary cues), and an export
 through "Recordings to USB".
+
+## Amendment: the date always, from the clock as it reads (2026-12-03)
+
+The owner wants the date in every recording's name and time stamp, with no
+RTC connected and no "unconfirmed" marker: the clock will be set once the
+head unit is installed. Decision 10 changes for the image's default only:
+
+1. **`RECORD_TRUST_CLOCK=always` in `/etc/default/f250`.** Segment names
+   carry the clock's time (`b00042-s000317-20261203T214459Z.mkv`) and the
+   stamp reads `2026-12-03 21:44:57 UTC`, synchronized or not. Only a clock
+   reading before 2026 (`clock_sync::plausible`) still gets the undated name
+   and `Clock not set: run N, ...`. `synchronized` stays available and stays
+   camera-manager's own default.
+2. **What this accepts:** after a cold start without an RTC the clock reads
+   the last shutdown's time (H20, 2026-11-07) until gps-clock sets it from
+   a fix (ADR-0049), so the first minutes of a drive can be named and
+   stamped with that older time. Order is still by run and sequence, never
+   by the time in the name.
+3. **The age limit judges a dated segment only by its own time.** Before,
+   the newest segment older than the cutoff took every segment recorded
+   before it; with every segment dated, a cold start named behind (say the
+   image's build date, after a reflash) would have taken newer video
+   recorded before it. Now it takes only undated segments with it
+   (`crates/recording` retention, test
+   `a_cold_start_named_behind_takes_only_untimed_video_with_it`). A
+   segment named behind can itself go early by age: the one cost left.
+
+[SIM] `make rust-test`, `make agl-test`. Not on the Pi: the bench Pi's
+settings file has no `RECORD_TRUST_CLOCK` line (so synchronized), and it
+runs the camera-manager from before the time stamp.

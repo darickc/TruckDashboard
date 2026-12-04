@@ -84,6 +84,29 @@ fn old_segments_go_and_take_untrusted_older_ones_with_them() {
 }
 
 #[test]
+fn a_cold_start_named_behind_takes_only_untimed_video_with_it() {
+    // The clock trusted as it reads (RECORD_TRUST_CLOCK=always) with no RTC:
+    // run 2 starts at an old time (the image's build date) until GPS sets
+    // it. That segment is old by its name, but run 1's video, recorded
+    // before it and named correctly, is a day old and stays.
+    let segs = [
+        seg("front", 1, 0, None, 1),
+        seg("front", 1, 1, Some(NOW - DAY), 1),
+        seg("front", 2, 0, Some(NOW - 60 * DAY), 1),
+        seg("front", 2, 1, Some(NOW - 60), 1),
+    ];
+    let p = plan(&segs, &[], ROOMY, Some(NOW), &settings());
+    assert_eq!(
+        names(&p),
+        [
+            "front/b00001-s000000.mkv",
+            &format!("front/{}", segs[2].name.file_name())
+        ]
+    );
+    assert_eq!(reasons(&p), [Reason::Age, Reason::Age]);
+}
+
+#[test]
 fn an_untrusted_clock_now_deletes_nothing_by_age() {
     let segs = [seg("rear", 1, 0, Some(NOW - 100 * DAY), 1)];
     let p = plan(&segs, &[], ROOMY, None, &settings());

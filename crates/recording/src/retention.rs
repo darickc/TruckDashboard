@@ -9,7 +9,10 @@
 //!    by mistake (one that jumped back). Segments carry a wall time only if
 //!    the clock was trusted when they were recorded; the others are ordered
 //!    by run and sequence, so a trusted segment that is too old takes every
-//!    segment recorded before it with it.
+//!    untimed segment recorded before it with it. A timed segment goes only
+//!    for its own time, never for a later one's: with
+//!    `RECORD_TRUST_CLOCK=always` and no RTC, a cold start's segments are
+//!    named by a clock that reads behind until GPS sets it.
 //! 2. **Count** per camera (`max_segments`, off by default).
 //! 3. **Size**: unprotected video of every camera together.
 //! 4. **Free space** on the drive.
@@ -91,15 +94,20 @@ pub fn plan(
     // 1. Age.
     if let (Some(now), true) = (now, s.max_age_days > 0) {
         let cutoff = now.saturating_sub(u64::from(s.max_age_days) * 86_400);
-        // The newest trusted segment older than the cutoff; it and every
-        // segment recorded before it go. A wall time in the future (the
-        // clock was wrong then) is never "old".
+        // The newest timed segment older than the cutoff; it, and every
+        // untimed segment recorded before it, go. A timed segment goes only
+        // for its own time: one named by a clock that read behind at a cold
+        // start (no RTC: the last shutdown's time, or the image's) must not
+        // take newer video recorded before it. A wall time in the future
+        // (the clock was wrong then) is never "old".
         if let Some(last) = deletable
             .iter()
             .rposition(|g| g.name.wall.is_some_and(|t| t < cutoff))
         {
-            for c in chosen.iter_mut().take(last + 1) {
-                *c = Some(Reason::Age);
+            for (c, g) in chosen.iter_mut().zip(&deletable).take(last + 1) {
+                if g.name.wall.is_none_or(|t| t < cutoff) {
+                    *c = Some(Reason::Age);
+                }
             }
         }
     }
