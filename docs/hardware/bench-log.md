@@ -4454,3 +4454,27 @@ Not checked: the track shown in VLC or mpv (this ffmpeg has no subtitle
 renderer), the untrusted-clock text on the Pi (tested in Linux only), and
 an export to USB. The test segments (run 8) are left on the drive for
 retention; the two packages stay installed.
+
+## 2026-12-03 — The time stamp's camera-manager kept on the bench Pi, the clock trusted as it reads (ADR-0027) [BENCH]
+
+Bench Pi (AGL, f250-services 0.1.371 b0ee453), camera-manager built from
+387e91a in the arm64 build container and installed over the package's
+binary (`/opt/f250/bin/camera-manager`; the package's is kept in
+`/root/backup/camera-manager.pre-stamp`). `/etc/default/f250` gained
+`RECORD_TRUST_CLOCK=always` (the old file is
+`/root/backup/f250.pre-trust-clock-20261203`); camera-start passes
+`--clock always`.
+
+- A test recording, run 9, the clock synchronized (so this didn't exercise
+  an unsynchronized clock):
+
+      front  b00009-s000000-20261204T003429Z.mkv  stamps 00:34:29 ... 00:35:27 UTC
+      rear   b00009-s000000-20261204T003429Z.mkv  stamps 00:34:29 ... 00:35:29 UTC
+
+  No "without a time stamp" in the journal.
+- Recording put back off (`record=` in the dashboard's settings file), as
+  the owner had it. The binary and the setting stay.
+
+A `make update` or reflash puts the package's camera-manager back until the
+next `make agl-build` packages this one. Run 9's segments are left for
+retention.
