@@ -1,4 +1,4 @@
-# ADR 0014 — Multichannel DAC (HiFiBerry DAC8x), a new 4-channel amp, and the R150-2 kept
+# ADR 0014 — Multichannel DAC (HiFiBerry DAC8x), a 4-channel amp, and the R150-2 kept
 
 - **Status:** Proposed (decided by the owner; the DAC's boot behaviour, its
   header pass-through and the R150-2's bridged input are pending)
@@ -6,7 +6,9 @@
   through a delay-on timer, not on the Pi (decision 6). Amended 2026-11-09
   (owner): ACC goes straight to the amps' remote leads, with no timer.
   Amended 2026-11-15: the board bought is a RaspiAudio 8xOUT on the same
-  driver; channels identified on the bench
+  driver; channels identified on the bench. Amended 2026-12-12 (owner): the
+  truck already has a 4-channel amplifier; it is kept, and no new one is
+  bought (decision 3)
 - **Amends:** [audio-routing.md](../audio-routing.md),
   [power-and-inputs.md](../../wiring/power-and-inputs.md) (GPIO pins), and the
   "I2S DAC HAT, model TBD" row of [ADR-0013](0013-dcdc-usb-power-supply.md).
@@ -42,7 +44,8 @@ There were two ways to feed them:
    - jack 2 to the rear pair
    - jack 3 to the sub, mono on both legs
    - jack 4 spare
-3. **A new 4-channel amplifier** drives the factory speakers through the
+3. **Superseded 2026-12-12** (amendment below): the truck's existing
+   4-channel amplifier is kept. As first decided: **a new 4-channel amplifier** drives the factory speakers through the
    existing radio harness adapter. The model is chosen by the owner against
    the criteria in the [shopping list](../../hardware/shopping-list.md).
 4. **The R150-2 stays**, fed from jack 3.
@@ -122,7 +125,10 @@ There were two ways to feed them:
 - The header can't be shared with the camera switch's wiring (H27).
 - A Pi crash produces a buzz or loud noise through the amps (H5). Then go back
   to a Pi-controlled remote with a hardware heartbeat timer that drops it.
-- The owner replaces the R150-2 and the new 4-ch amp with one 5-channel amp.
+- The owner replaces the R150-2 and the 4-ch amp with one 5-channel amp.
+- The existing 4-channel amp turns out to be faulty, too small for the
+  speakers, or not wired to all four of them (2026-12-12 amendment). Then
+  decision 3 as first written comes back: a new amp to the same criteria.
   The channel map stays the same.
 
 ## Amendment, 2026-11-15: the board is a RaspiAudio 8xOUT `[BENCH]`
@@ -166,3 +172,55 @@ the [compatibility matrix](../../hardware/compatibility-matrix.md#raspiaudio-8xo
    checked: check that pin 11 isn't connected on the 8xOUT before wiring the
    camera switch (H27). Mute at power-up (H6), the line level, and the boot
    pop with the amplifiers are still to measure.
+
+## Amendment, 2026-12-12: the truck already has a 4-channel amp (owner)
+
+The owner found an amplifier already installed for the speakers, seen in a
+photo ([open questions H8](../../hardware/open-questions.md)). So the 2026-11-04
+context, "the Pioneer drives the 4 speakers from its built-in amplifier",
+was wrong or incomplete, and the Pi doesn't need a new amp.
+
+**What the photo shows** (the end panel only; nothing measured):
+
+- Two channel pairs, **Channel A** and **Channel B**, each with a GAIN
+  control marked from 6.5 V to 0.4 V (and a NORMAL mark) and an
+  LPF / OFF / HPF switch.
+- **RCA inputs** for CH A and CH B (left and right each): all four are
+  plugged in, so a 4-channel feed reaches it now, presumably the Pioneer's
+  front and rear pre-outs. **TODO:** follow the cables.
+- An **INPUT SELECT 2CH / 4CH** switch. Its position isn't readable in
+  the photo.
+- A **SPEAKER INPUT** connector (8 pins; high-level input), empty.
+- An RCA **OUTPUT** pair (pass-through), empty.
+- Make and model: not visible. Its power and speaker terminals are at the
+  other end and weren't photographed.
+
+**Decisions:**
+
+1. **Keep it.** It replaces the planned new amp (decision 3), and the
+   Taramps TS 400x4 candidate ([ADR-0047](0047-head-unit-enclosure.md)) is
+   not bought, unless the checks below fail.
+2. **DAC jacks 1 and 2 go to its RCA inputs**, in place of the Pioneer's
+   pre-outs, reusing the existing RCA runs if they reach the dash: a
+   3.5 mm TRS → 2 × RCA **female** lead on each jack, or a male lead and
+   female-to-female couplers. Which of CH A and CH B is front: from where
+   the cables go today, then confirmed with the fader (audio.md check 6).
+3. **INPUT SELECT on 4CH**, so front and rear stay separate and the fader
+   works. Its LPF / OFF / HPF switches on **OFF**: the Pi does the crossover.
+4. **Its speaker outputs, power, fuse and ground stay as installed.** The
+   radio harness's speaker wires aren't used by the Pi.
+5. **Its REM moves to ACC** with the R150-2's, as decision 6 already
+   says for both amps.
+
+**Level:** the panel's sensitivity range, 0.4 V to 6.5 V, covers the DAC's
+documented 2.1 Vrms maximum. The gains will still need setting again, since
+the source changes (audio.md, gain staging).
+
+**Checks before it is relied on** (owner / truck):
+
+- Make and model, from the label on the top or side, so its manual gives
+  the power rating, the REM draw and the 4CH switch position.
+- Where its speaker outputs go: all four factory speakers, and **the
+  Pioneer's own speaker outputs not also connected to them**.
+- Its power wire, fuse and ground, and where its REM comes from now.
+- Where the R150-2 is, if not beside it (H28).

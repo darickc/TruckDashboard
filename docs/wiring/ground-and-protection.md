@@ -19,7 +19,7 @@ flowchart TB
   CH --- G2((G2: amplifiers))
   G1 --- DCDCG[DCDC-USB GND] --- PIG[Pi ground<br/>DAC, display, USB devices, 5-way switch]
   G1 --- FANG[Fan −]
-  G2 --- A4G[TS 400x4 GND]
+  G2 --- A4G[4-ch amp GND]
   G2 --- RG[R150-2 GND]
   PIG -. RCA shields .- A4G
   PIG -. RCA shields .- RG
@@ -31,7 +31,7 @@ flowchart TB
 | Point | What connects | Rule | Status |
 |---|---|---|---|
 | **G1**, cab, near the radio | DCDC-USB GND (W2), the box fan's − (W21) | The Pi's **only** intended ground to the truck. Bare metal, star washer, short wire | Location TODO, chosen in the truck |
-| **G2**, amplifiers | TS 400x4 GND, R150-2 GND (W20) | Both amps on **one** point, to avoid alternator whine ([audio.md](audio.md#alternator-whine-and-ground-loops)). Wire as heavy as each amp's power wire | Where the R150-2 is grounded today: TODO (H28). Where the TS 400x4 goes: H37 |
+| **G2**, amplifiers | 4-ch amp GND, R150-2 GND (W20), both already installed | Both amps on **one** point, to avoid alternator whine ([audio.md](audio.md#alternator-whine-and-ground-loops)). Wire as heavy as each amp's power wire | Where each amp is grounded today: TODO (H8, H28) |
 | DLC pin 5 | RH-02 Pro GND (isolated side) | The transceiver's reference only. **DLC pin 4 (chassis) is not connected.** The adapter is galvanically isolated, so this is not a second ground for the Pi | Manufacturer claim, not measured ([dlc-can-adapter.md](dlc-can-adapter.md)) |
 
 **Unavoidable second paths**, to know about:
@@ -56,7 +56,7 @@ part's manual or a measured load, never from this sheet.**
 | F1 | Battery +12 V constant → DCDC-USB VIN (W1) | The VIN wire | **TODO** from the measured load (H25). The DCDC-USB also has its own 10 A blade fuse | QIG p. 5 ([matrix](../hardware/compatibility-matrix.md#mini-box-dcdc-usb)) |
 | F2 | ACC → DCDC-USB IGN (W3) | The IGN wire | **TODO**. IGN is a sense input, so the fuse is sized for the wire | — |
 | F3 | ACC → both amps' REM (W19) | The REM wire | **TODO** from both amps' REM draw (their manuals) | [audio.md](audio.md#connections) |
-| F4 | Battery +12 V → TS 400x4 B+ (W18), within about 18 in (45 cm) of the battery | The amp's power wire | 20 A in 11 AWG for runs up to 4 m, as recorded from the TS 400x4 manual in [ADR-0047](../architecture/adr/0047-head-unit-enclosure.md). **Check against the manual before buying.** Or a distribution block from the R150-2's feed, one fuse per amp (H28) | ADR-0047 |
+| F4 | Battery +12 V → 4-ch amp B+ (W18), existing | Existing | Unchanged (2026-12-12: the amp is already installed). Record its rating and gauge, and that it sits within about 18 in (45 cm) of the battery (H8) | [ADR-0014](../architecture/adr/0014-multichannel-dac8x.md) amendment 2026-12-12 |
 | F5 | Battery +12 V → R150-2 (existing) | Existing | Unchanged. Record its rating and gauge (H28) | — |
 | F6 | ACC → box fan + (W21) | The fan wire | **TODO** from the fan's current | [ADR-0047](../architecture/adr/0047-head-unit-enclosure.md) decision 7 |
 

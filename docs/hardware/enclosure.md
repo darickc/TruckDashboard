@@ -109,7 +109,9 @@ anything.
 - **USB:** one camera needs no hub: CAN adapter, GPS, knob display and camera
   take the Pi's four ports. With more cameras, see ADR-0047 decision 6: the
   cameras on the Pi's ports, the rest on a USB 2.0 hub.
-- **Amplifier:** the Taramps TS 400x4 fits the plan. Set its crossover
+- **Amplifier:** none to fit. The truck already has a 4-channel amp, which is
+  kept (owner, 2026-12-12; [ADR-0014](../architecture/adr/0014-multichannel-dac8x.md)).
+  Only if it fails its checks: the Taramps TS 400x4 fits the plan. Set its crossover
   switches to FULL. It needs an inch of air round its heatsink. It goes on
   its own bracket, behind the dash or under the rear seat (H37), with a 20 A
   fuse at the battery and 11 AWG power and ground (its manual's figures).

@@ -26,7 +26,7 @@ flowchart LR
   PW --> WP{WirePlumber policy<br/>AGL roles}
   WP --> FC[filter-chain, audio-manager's own<br/>crossover · fader · balance · sub level]
   FC --> DAC[HiFiBerry DAC8x<br/>4 stereo jacks]
-  DAC -- jack 1 front, jack 2 rear --> AMP4[new 4-ch amp]
+  DAC -- jack 1 front, jack 2 rear --> AMP4[existing 4-ch amp]
   DAC -- jack 3 sub, mono --> R150[Rockford R150-2<br/>bridged mono]
   AMP4 --> SPK[4 factory speakers]
   R150 --> SUBS[2 × 10-inch subs]
@@ -38,8 +38,9 @@ flowchart LR
 - The DAC, the channel map and keeping the R150-2 are decided in
   [ADR-0014](adr/0014-multichannel-dac8x.md). The wiring is in
   [wiring/audio.md](../wiring/audio.md).
-- What the Pioneer did and what replaces it (owner, 2026-11-04): its built-in
-  amp drove the 4 SuperCab speakers, so a new 4-channel amp replaces that.
+- What the Pioneer did and what replaces it (owner, 2026-11-04; corrected
+  2026-12-12): a 4-channel amp already in the truck drives the 4 SuperCab
+  speakers from the Pioneer's RCA outputs, so the DAC feeds that amp instead.
   Its sub pre-out fed the R150-2, so DAC8x jack 3 now feeds it.
 
 ## Channel map and DSP

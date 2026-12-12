@@ -1,6 +1,6 @@
 # Audio: the Pi to the amplifiers, speakers and subwoofers
 
-**Status: DESIGN, NOT VERIFIED.** The DAC (a RaspiAudio 8xOUT) is on the bench and its jacks are identified (check 1); nothing else here has been bought or connected. A
+**Status: DESIGN, NOT VERIFIED.** The DAC (a RaspiAudio 8xOUT) is on the bench and its jacks are identified (check 1). The 4-channel amp is the one already in the truck (owner, 2026-12-12; [ADR-0014 amendment](../architecture/adr/0014-multichannel-dac8x.md#amendment-2026-12-12-the-truck-already-has-a-4-channel-amp-owner)); nothing else here has been bought or connected. A
 person must check every line against the truck, the DAC and both amplifiers,
 and sign it off in [bench-log.md](../hardware/bench-log.md), before it is
 installed ([safety gates](../safety/assumptions.md#human-verification-gates)).
@@ -11,11 +11,12 @@ and software: [audio-routing.md](../architecture/audio-routing.md). Part facts:
 
 ## What changes when the Pioneer comes out
 
-The Pioneer DEH-P770MP does three audio jobs today (owner, 2026-11-04):
+The Pioneer DEH-P770MP does three audio jobs today (owner, 2026-11-04;
+corrected 2026-12-12, when the owner found a 4-channel amp already installed):
 
 | Job today | Done by | After the swap |
 |---|---|---|
-| Drives the 4 factory speakers (SuperCab: front doors and rear) | The Pioneer's built-in amplifier | A **new 4-channel amplifier**, fed by the Pi |
+| Drives the 4 factory speakers (SuperCab: front doors and rear) | An **existing 4-channel amplifier**, fed from 4 RCA cables (presumably the Pioneer's front and rear pre-outs; TODO, follow them) | The same amplifier, its RCA inputs fed by the Pi |
 | Feeds the subwoofer amp | The Pioneer's sub pre-out → **Rockford Fosgate Prime R150-2**, bridged mono into two 10" subs | The Pi's own sub output → the same R150-2 |
 | Fader, sub level, crossover | The Pioneer's menus | Software on the Pi (PipeWire), set from the touchscreen |
 
@@ -35,19 +36,16 @@ flowchart LR
     P3[Jack 3<br/>sub, mono on both legs]
     P4[Jack 4<br/>spare]
   end
-  P1 -- 3.5 mm TRS → 2×RCA --> A4F[New 4-ch amp<br/>front inputs]
-  P2 -- 3.5 mm TRS → 2×RCA --> A4R[New 4-ch amp<br/>rear inputs]
+  P1 -- 3.5 mm TRS → 2×RCA --> A4F[Existing 4-ch amp<br/>front inputs]
+  P2 -- 3.5 mm TRS → 2×RCA --> A4R[Existing 4-ch amp<br/>rear inputs]
   P3 -- 3.5 mm TRS → 2×RCA<br/>existing sub RCA run if it reaches --> R150[R150-2<br/>bridged mono]
-  A4F --> HF[Radio harness adapter<br/>LF± RF±]
-  A4R --> HR[Radio harness adapter<br/>LR± RR±]
-  HF --> SPKF[Front door speakers]
-  HR --> SPKR[Rear speakers]
+  A4F -- existing speaker wiring --> SPKF[Front door speakers]
+  A4R -- existing speaker wiring --> SPKR[Rear speakers]
   R150 --> SUBS[2 × 10-inch subs]
   ACC[Radio harness ACC<br/>wire TODO, H22] -- small fuse, REM --> A4F
   ACC -- REM --> R150
-  BATT[Battery +12 V] -- fuse at battery, TODO --> DB[Distribution block<br/>one fuse per amp]
-  DB --> A4F
-  DB --> R150
+  BATT[Battery +12 V] -- existing feed, TODO --> A4F
+  BATT -- existing feed --> R150
 ```
 
 ## Channel map
@@ -75,12 +73,12 @@ the truck by ear and with a meter.
 
 | From | To | Notes |
 |---|---|---|
-| DAC8x jack 1 | New 4-ch amp **front** RCA inputs | 3.5 mm TRS → 2×RCA lead. Set the amp's input mode to **4-channel** (not 2-channel/bridged-input) |
-| DAC8x jack 2 | New 4-ch amp **rear** RCA inputs | Same kind of lead |
+| DAC8x jack 1 | Existing 4-ch amp **front** RCA inputs (CH A or CH B: TODO, from where its cables go today) | 3.5 mm TRS → 2×RCA lead, **female** RCA if it meets the existing RCA run from the amp. Set the amp's INPUT SELECT to **4CH** |
+| DAC8x jack 2 | Existing 4-ch amp **rear** RCA inputs | Same kind of lead |
 | DAC8x jack 3 | R150-2 RCA inputs | Reuse the existing sub RCA run from the dash if it reaches; a 3.5 mm → RCA female adapter joins them. Whether the R150-2 in bridged mode reads both inputs or only one: **TODO from its manual** ([H28](../hardware/open-questions.md)). The same mono signal on both legs covers either case |
-| New 4-ch amp speaker outputs | Radio harness adapter: LF±, RF±, LR±, RR± | These are the wires the Pioneer's speaker outputs used, so the factory speaker wiring is reused. Wire colours: **TODO**, from the existing adapter's label and confirmed with a 1.5 V battery "pop" test or a test tone. Keep + and − the same on all four (polarity check below) |
-| Battery +12 V | Fuse within about 18 in (45 cm) of the battery → power wire → new 4-ch amp B+ | Gauge and fuse rating: from the chosen amp's manual. For the TS 400x4, [ADR-0047](../architecture/adr/0047-head-unit-enclosure.md) records 20 A in 11 AWG up to 4 m; check against the manual ([fuses](ground-and-protection.md#fuses)). If the R150-2's existing power wire is large enough for both amps, a distribution block with **one fuse per amp** can split it instead ([H28](../hardware/open-questions.md)) |
-| New 4-ch amp GND | Bare chassis metal, short run | Ideally the same ground point as the R150-2, to avoid alternator whine (below) |
+| Existing 4-ch amp speaker outputs | The 4 factory speakers, as installed | **Unchanged.** TODO: confirm they reach all four speakers, and that the Pioneer's own speaker outputs aren't also connected to them. Keep + and − as they are; the polarity check below still applies |
+| Battery +12 V | Existing 4-ch amp B+, **as installed** | Unchanged. Record its gauge and fuse ([fuses](ground-and-protection.md#fuses), F4), and check the fuse is within about 18 in (45 cm) of the battery |
+| Existing 4-ch amp GND | As installed | Record where it is. Ideally the same ground point as the R150-2, to avoid alternator whine (below) |
 | Radio harness **ACC** | Small inline fuse → 4-ch amp **REM** and R150-2 **REM** | The same ACC wire that feeds the DCDC-USB's IGN ([power-and-inputs.md](power-and-inputs.md)); which wire: **TODO** ([H22](../hardware/open-questions.md)). Replaces the Pioneer's remote lead (usually blue/white on aftermarket harnesses; **TODO**, check the Pioneer's harness). Fuse rating: **TODO**, from both amps' REM draw (from their manuals). **The Pi isn't connected to this at all** ([ADR-0014](../architecture/adr/0014-multichannel-dac8x.md)) |
 
 ## Remote turn-on: ACC straight to REM
@@ -138,7 +136,8 @@ a GPIO breakout.
 
 ## Gain staging
 
-1. Amp gains fully down. Amp crossovers **off or flat**, because the Pi does
+1. Amp gains fully down. Amp crossovers **off or flat** (the 4-ch amp's
+   LPF / OFF / HPF switches on OFF), because the Pi does
    the crossover. One alternative: as a backstop, set the R150-2's low-pass a
    little above the software crossover. Its bass EQ (0–12 dB at 45 Hz, per a
    retailer listing) stays at 0 unless it's wanted.
@@ -162,6 +161,7 @@ a GPIO breakout.
 | 5 | Factory speaker DC resistance at the harness, one per channel, amp disconnected | Record it; about 3.2 Ω usually means a 4 Ω speaker (H29) | |
 | 6 | Each speaker's channel and polarity (test tone, fader, battery pop test) | All four in phase; fader moves front ↔ rear | |
 | 7 | R150-2 bridged input wiring, from its manual | Recorded (H28) | |
+| 7a | Existing 4-ch amp: make and model, power wire, fuse, ground, REM source, where its speaker outputs go | Recorded (H8); all four speakers on its outputs, none on the Pioneer's | |
 | 8 | Engine running, volume at zero, then music | No alternator whine | |
 | 9 | Sub level and crossover from the touchscreen | Audible change, no clipping at the volume cap | |
 

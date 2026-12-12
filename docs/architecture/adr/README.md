@@ -22,7 +22,7 @@ consequences, and what would make it worth revisiting. Statuses:
 | [0011](0011-mx-plus-trial-first.md) | MX+ truck trial before buying CAN hardware | Accepted; amended 2026-11-16 (MX+ dropped) |
 | [0012](0012-direct-can-usb-adapter.md) | Direct CAN through a USB CANable adapter, with our own single-frame ISO-TP | Accepted |
 | [0013](0013-dcdc-usb-power-supply.md) | Power from a mini-box DCDC-USB; the CarPiHAT is dropped | Proposed (pending bench measurement) |
-| [0014](0014-multichannel-dac8x.md) | Multichannel DAC (HiFiBerry DAC8x; RaspiAudio 8xOUT bought, same driver), a new 4-channel amp, the R150-2 kept | Proposed (jacks identified on the bench; levels and pop pending) |
+| [0014](0014-multichannel-dac8x.md) | Multichannel DAC (HiFiBerry DAC8x; RaspiAudio 8xOUT bought, same driver), the truck's existing 4-channel amp (2026-12-12), the R150-2 kept | Proposed (jacks identified on the bench; levels and pop pending) |
 | [0015](0015-agl-can-defaults.md) | Override the AGL demo image's CAN defaults (networkd, KUKSA provider) | Accepted |
 | [0016](0016-stage1-sideload-layout.md) | Stage 1 sideload: layout, users, the dashboard as the background surface | Proposed (not run on the image) |
 | [0017](0017-meta-f250-layer.md) | meta-f250: the Stage 1 layout, built into the image | Accepted (built and booted 2026-11-08) |

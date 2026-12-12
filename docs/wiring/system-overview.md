@@ -27,7 +27,7 @@ flowchart LR
   DCDC -. W5 · PSW → 1 kΩ → BCM4 .-> PI
   ACC -- W21 · F6 --> FAN[Box fan 12 V]
   FAN --- G1
-  BATT -- W18 · F4 at battery --> AMP4[TS 400x4]
+  BATT -- W18 · existing --> AMP4[4-ch amp, existing]
   BATT -- F5 existing --> R150[R150-2]
   ACC -- W19 · F3 → REM --> AMP4
   ACC -- W19 · F3 → REM --> R150
@@ -49,7 +49,7 @@ flowchart LR
   PI -- W8 · DSI --> DISP[7-inch display]
   PI -- W6 · header --> DAC[8xOUT DAC]
   PI -- W7 · PCIe --> NVME[NVMe]
-  DAC -- W15 · jacks 1, 2 --> AMP4[TS 400x4]
+  DAC -- W15 · jacks 1, 2 --> AMP4[4-ch amp, existing]
   DAC -- W16 · jack 3 --> R150[R150-2]
   AMP4 -- W17 --> SPK[4 factory speakers]
   R150 --> SUBS[2 × 10-inch subs]
@@ -80,12 +80,12 @@ the amplifier is on its own bracket (H37).
 | W12 | RH-02 Pro | Pi USB | USB | [usb-and-cameras](usb-and-cameras.md#port-plan) | — |
 | W13 | Cameras | Pi USB (and hub) | Video and the cameras' 5 V | [usb-and-cameras](usb-and-cameras.md#camera-power) | H10, H33, H25 |
 | W14 | GNSS receiver, knob display, microphone | Pi USB or the hub | USB | [usb-and-cameras](usb-and-cameras.md#port-plan) | H11, ADR-0044 board, S4 |
-| W15 | DAC jacks 1, 2 | TS 400x4 front and rear RCA inputs | Line level | [audio](audio.md#connections) | — |
+| W15 | DAC jacks 1, 2 | Existing 4-ch amp's CH A and CH B RCA inputs, INPUT SELECT on 4CH | Line level | [audio](audio.md#connections) | Which pair is front; whether the existing RCA runs reach (H8) |
 | W16 | DAC jack 3 | R150-2 RCA inputs | Line level, mono sub | [audio](audio.md#connections) | H28 |
-| W17 | TS 400x4 outputs | Radio harness adapter LF±, RF±, LR±, RR± | Speaker level | [audio](audio.md#connections) | Wire colours TODO |
-| W18 | Battery +12 V | TS 400x4 B+, through F4 at the battery | Amp supply | [audio](audio.md#connections), [ground-and-protection](ground-and-protection.md#fuses) | H37 (where the amp goes) sets the length |
-| W19 | Radio harness ACC | TS 400x4 REM and R150-2 REM, through F3 | Remote turn-on | [audio](audio.md#remote-turn-on-acc-straight-to-rem) | H22 |
-| W20 | Chassis ground G2 | TS 400x4 GND and R150-2 GND | Amp returns | [ground-and-protection](ground-and-protection.md#ground-points) | Where the R150-2 is grounded today (H28) |
+| W17 | Existing 4-ch amp outputs | The 4 factory speakers, as installed | Speaker level | [audio](audio.md#connections) | Unchanged; confirm the routing (H8) |
+| W18 | Battery +12 V | Existing 4-ch amp B+, through F4 (existing) | Amp supply | [audio](audio.md#connections), [ground-and-protection](ground-and-protection.md#fuses) | Unchanged; record gauge and fuse (H8) |
+| W19 | Radio harness ACC | 4-ch amp REM and R150-2 REM, through F3 | Remote turn-on | [audio](audio.md#remote-turn-on-acc-straight-to-rem) | H22 |
+| W20 | Chassis ground G2 | 4-ch amp GND and R150-2 GND, as installed | Amp returns | [ground-and-protection](ground-and-protection.md#ground-points) | Where both amps are grounded today (H8, H28) |
 | W21 | Radio harness ACC | Box fan +, through F6; fan − to G1 | Fan | [ground-and-protection](ground-and-protection.md#fuses) | The fan's part and current |
 | W22 | DCDC-USB mini-USB | Nothing | — | [power-and-inputs](power-and-inputs.md#connections) | Not connected (pulse-only) |
 

@@ -349,7 +349,10 @@ Researched 2026-11-10 for front and rear recording
 
 ## Taramps TS 400x4 (amplifier candidate)
 
-Owner's candidate, 2026-11-15 ([ADR-0047](../architecture/adr/0047-head-unit-enclosure.md)). Sources:
+Owner's candidate, 2026-11-15 ([ADR-0047](../architecture/adr/0047-head-unit-enclosure.md)).
+**Not bought (2026-12-12):** the truck already has a 4-channel amp, which is
+kept ([ADR-0014](../architecture/adr/0014-multichannel-dac8x.md)); kept here in
+case that amp fails its checks. Sources:
 the [product page](https://taramps.com.br/en/?p=596) and the
 [manual, R02](https://www.taramps.com.br/wp-content/uploads/2022/09/MN_R02_TS-400X4_ENG.pdf),
 read 2026-11-15.
