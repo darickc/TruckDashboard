@@ -132,6 +132,39 @@ off settles it. If it re-broadcasts the sensors' frames, the Pi gets them like
 the phone does and the extra USB adapter may not be needed. If it's something
 else, the plan below (an adapter at the rear of the cab) still holds.
 
+**What the listing photo shows** (owner, 2026-12-18): a small sealed box
+with four mounting ears, a wireless symbol and one push button, on a lead
+that ends in two bare wires, red and black. So:
+
+- **It has no data wire.** It talks only by radio, and nothing connects it
+  to the Pi. Its supply is its only wiring.
+- **The button suggests the repeater has its own setup step**, probably
+  learning the sensors (U: the manual says). If it learns them and
+  re-transmits, the Pi may hear each sensor twice, directly and through the
+  repeater, possibly under the repeater's address. The decoder should take a
+  sensor's identity from the payload (the decoded ITPMS frame carries the
+  sensor's own address at its end) and drop duplicates, not trust the
+  sender's address.
+- **Its supply voltage, current draw and fuse are not stated** (U). Read the
+  manual before wiring it. "Red = +, black = −" is the usual convention, but
+  check the manual too.
+
+Wiring it is a change to the truck's wiring, so it follows rule 6: write it
+up in [docs/wiring/](../wiring/README.md) (source, fuse, route, ground) and
+have a person check it before it's installed. Things to decide then, not
+now:
+
+- **Switched or constant power.** On a switched circuit it can't drain the
+  battery while the truck is parked, and the sensors only matter when
+  driving. Constant power would only make sense if its draw is tiny.
+- **Where it sits.** Other makers mount theirs outside, between the rear
+  axle and the cab or the trailer tongue. Here, somewhere on the truck that
+  is about halfway to the trailer's rear tyres and has a fused supply. The
+  range test (step 2) decides whether it's needed at all, and where.
+- **Not powered from anything of the head unit's.** It's a vehicle accessory
+  on its own fused circuit, like the repeaters other kits sell, not a load on
+  the Pi's DCDC-USB supply.
+
 **Address rotation:** one integrator says DJTPMS sensors change their
 Bluetooth address and identifies a wheel by the payload instead
 ([Muse Gadget](https://www.skytech.co.th/muse-gadget/how-it-works/), F).
@@ -342,6 +375,7 @@ the factory wheel sensors and not the trailer, so it doesn't replace this.
 | The door placard's cold pressures, and the max pressure on the truck's and trailer's sidewalls | Choosing sensors with enough range; example thresholds |
 | ~~How many trailer tyres?~~ **4** (owner, 2026-12-18). Still open: is it always the same trailer? | Trailer profiles |
 | ~~Which app does the B-Qtech listing name, and does it confirm 0–200 psi with no separate display?~~ **ITPMS; 0–200 psi ±1.5; app only** (listing text, owner, 2026-12-18) | — |
+| Once the kit arrives: the repeater's supply voltage, current and fuse from its manual, and what its button does | The repeater's wiring write-up |
 | Metal or rubber valve stems on the truck and the trailer? Cap sensors add weight on the stem, and sellers commonly advise metal stems (U) | Installation |
 | Is the spare to be monitored? | Sensor count |
 | Do you want the phone app as well, or only the dashboard? | Nothing technical; both can listen at once if the sensors only advertise |
