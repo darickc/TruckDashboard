@@ -17,6 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "f250/export/v1/export.proto",
         "f250/audio/v1/audio.proto",
         "f250/network/v1/wifi.proto",
+        "f250/tpms/v1/tpms.proto",
     ];
     for f in files {
         println!("cargo:rerun-if-changed={root}/{f}");

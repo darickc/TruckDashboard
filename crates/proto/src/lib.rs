@@ -44,3 +44,9 @@ pub mod network {
         tonic::include_proto!("f250.network.v1");
     }
 }
+
+pub mod tpms {
+    pub mod v1 {
+        tonic::include_proto!("f250.tpms.v1");
+    }
+}

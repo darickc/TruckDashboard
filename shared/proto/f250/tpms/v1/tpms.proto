@@ -1,0 +1,172 @@
+syntax = "proto3";
+
+// Tyre pressure from Bluetooth sensors, served by services/tpms (ADR-0057).
+// The service only listens to the sensors' advertisements; it never pairs,
+// connects or writes. Pressures are gauge kPa and temperatures °C; the
+// dashboard words them in the driver's units.
+package f250.tpms.v1;
+
+service TpmsService {
+  // The state now, then on every change (at least once a second while any
+  // reading's age is counting).
+  rpc WatchTpms(WatchTpmsRequest) returns (stream WatchTpmsResponse);
+  // Puts a sensor on a wheel, or takes the wheel's sensor off (empty
+  // sensor_id). A sensor already on another wheel moves. Saved.
+  rpc BindSensor(BindSensorRequest) returns (BindSensorResponse);
+  // Shows and alerts on the trailer's tyres, or not. Saved.
+  rpc SetTrailerHitched(SetTrailerHitchedRequest) returns (SetTrailerHitchedResponse);
+}
+
+enum Position {
+  POSITION_UNSPECIFIED = 0;
+  POSITION_TRUCK_LF = 1;
+  POSITION_TRUCK_RF = 2;
+  POSITION_TRUCK_LR = 3;
+  POSITION_TRUCK_RR = 4;
+  POSITION_TRUCK_SPARE = 5;
+  // The trailer's front axle, left and right.
+  POSITION_TRAILER_FL = 6;
+  POSITION_TRAILER_FR = 7;
+  // The trailer's rear axle.
+  POSITION_TRAILER_RL = 8;
+  POSITION_TRAILER_RR = 9;
+}
+
+// Where a family's formula stands (CLAUDE.md rule 2).
+enum Provenance {
+  PROVENANCE_UNSPECIFIED = 0;
+  // From a reverse-engineered decoder; not checked against a gauge.
+  PROVENANCE_IMPORTED_UNVERIFIED = 1;
+  // This position has a VERIFICATION_LOG entry against a gauge.
+  PROVENANCE_VERIFIED_ON_TRUCK = 2;
+}
+
+enum TyreState {
+  TYRE_STATE_UNSPECIFIED = 0;
+  // No sensor bound to this wheel.
+  TYRE_STATE_NO_SENSOR = 1;
+  // Bound, not heard since the service started.
+  TYRE_STATE_WAITING = 2;
+  TYRE_STATE_OK = 3;
+  TYRE_STATE_LOW = 4;
+  TYRE_STATE_HIGH = 5;
+  TYRE_STATE_HOT = 6;
+  TYRE_STATE_FAST_LEAK = 7;
+  // Not heard for the stale time: the reading is the last good one.
+  TYRE_STATE_STALE = 8;
+}
+
+message Reading {
+  // Gauge pressure.
+  double pressure_kpa = 1;
+  optional double temperature_c = 2;
+  optional double battery_v = 3;
+  // How long ago the sensor sent it, when the status was made.
+  uint64 age_ms = 4;
+  // Signal strength of the last frame heard, dBm (0: unknown).
+  sint32 rssi_dbm = 5;
+  // The decoder's family ("ITPMS (K)", "DJTPMS", "BR").
+  string family = 6;
+  Provenance provenance = 7;
+}
+
+message Tyre {
+  Position position = 1;
+  // Empty: no sensor bound.
+  string sensor_id = 2;
+  // Absent until the sensor is heard.
+  Reading reading = 3;
+  TyreState state = 4;
+  // The limits for this wheel (from the limits file, or the examples).
+  double target_kpa = 5;
+  double low_kpa = 6;
+  double high_kpa = 7;
+}
+
+// A sensor heard but not on any wheel, for binding.
+message HeardSensor {
+  string sensor_id = 1;
+  // What's printed on the sensor, if the family says (ITPMS: the first
+  // three bytes of its address, "305DBE").
+  string label = 2;
+  Reading reading = 3;
+}
+
+// A device that looks like a tyre sensor whose readings this service
+// can't decode (the ITPMS chip with company ID 0x0969).
+message UnsupportedSensor {
+  string address = 1;
+  string family = 2;
+  string detail = 3;
+  uint64 age_ms = 4;
+}
+
+enum AlertLevel {
+  ALERT_LEVEL_UNSPECIFIED = 0;
+  ALERT_LEVEL_ADVISORY = 1;
+  ALERT_LEVEL_CRITICAL = 2;
+}
+
+enum AlertKind {
+  ALERT_KIND_UNSPECIFIED = 0;
+  ALERT_KIND_LOW = 1;
+  ALERT_KIND_HIGH = 2;
+  ALERT_KIND_HOT = 3;
+  ALERT_KIND_FAST_LEAK = 4;
+  // A bound sensor not heard for the stale time.
+  ALERT_KIND_NOT_HEARD = 5;
+  ALERT_KIND_LOW_BATTERY = 6;
+}
+
+message Alert {
+  AlertLevel level = 1;
+  AlertKind kind = 2;
+  Position position = 3;
+  // The values behind it; zero where they don't apply.
+  double pressure_kpa = 4;
+  double target_kpa = 5;
+  double temperature_c = 6;
+  uint64 age_ms = 7;
+  // Fast leak: the fall, kPa per minute.
+  double rate_kpa_per_min = 8;
+  double battery_v = 9;
+}
+
+message TpmsStatus {
+  // The service is listening. `detail` says why not.
+  bool available = 1;
+  string detail = 2;
+  // Made-up sensors (--simulate): the screen says so.
+  bool simulated = 3;
+  // The Bluetooth adapter listened on ("hci1").
+  string adapter = 4;
+  bool trailer_hitched = 5;
+  // Every position, the trailer's too; the dashboard hides the trailer's
+  // when it isn't hitched.
+  repeated Tyre tyres = 6;
+  repeated HeardSensor heard = 7;
+  repeated UnsupportedSensor unsupported = 8;
+  // Critical first. None for the trailer when it isn't hitched.
+  repeated Alert alerts = 9;
+  // No limits file: the limits are the built-in examples, not the placard.
+  bool example_limits = 10;
+}
+
+message WatchTpmsRequest {}
+
+message WatchTpmsResponse {
+  TpmsStatus status = 1;
+}
+
+message BindSensorRequest {
+  Position position = 1;
+  string sensor_id = 2;
+}
+
+message BindSensorResponse {}
+
+message SetTrailerHitchedRequest {
+  bool hitched = 1;
+}
+
+message SetTrailerHitchedResponse {}

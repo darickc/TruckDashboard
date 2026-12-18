@@ -15,6 +15,7 @@ members = [
     "crates/gpsd",
     "crates/geocode",
     "crates/evdev",
+    "crates/tpms",
     "services/vehicle-gateway",
     "services/recorder",
     "services/power-manager",
