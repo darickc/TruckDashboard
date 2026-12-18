@@ -18,8 +18,10 @@ Status letters as in the [compatibility matrix](compatibility-matrix.md):
    about the vehicle bus, and TPMS doesn't use it (F, see the decoders below).
 2. **What format the Hyphoon sensors send is unknown.** Its Amazon page
    wouldn't load here, and Hyphoon publishes no protocol. The open-source
-   decoders know at least nine sensor families. The first step is to capture
-   the kit's advertisements and match them to one (U).
+   decoders know at least nine sensor families. The best documented is a
+   cheap 7-byte sensor that advertises as "BR", decoded by three projects,
+   including the owner's link (upiir). The first step is to capture the kit's
+   advertisements and match them to a family (U).
 3. **The pressure range has to be checked before buying.** The kit is sold
    "for Cars & SUVs". An F-250's LT tyres usually run much higher than a car's
    (load range E sidewalls are commonly rated to 80 psi). A sensor that tops
@@ -91,6 +93,48 @@ SY-4300 and YC-0001 in
 and a motorcycle sensor whose company ID changes in every advertisement in
 the [DJTPMS release](https://community.home-assistant.io/t/release-djtpms-tire-pressure-monitoring-system-using-ble/983523).
 
+### The 7-byte "BR" sensors (SYTPMS-style)
+
+Three independent sources describe the same cheap AliExpress cap sensor, so
+this family is the best documented and the most likely to show up in a no-name
+kit. It is still U for Hyphoon until a capture shows the same bytes.
+
+[upiir/arduino_tpms_tire_pressure](https://github.com/upiir/arduino_tpms_tire_pressure)
+(owner's link, 2026-12-17) reads four of them on a Seeed XIAO ESP32-S3 with
+the Arduino-ESP32 `BLEDevice` classes. It only scans, never connects
+(`setActiveScan(true)`, interval 100, window 99, back-to-back 5 s scans).
+It picks a sensor by advertised name `"BR"`, then by its hard-coded address
+(the four are `4a:xx:00:00:xx:xx`), and reads the 7-byte manufacturer data
+(`ARDUINO_esp32s3_tpms_tire_pressure.ino`):
+
+| Byte | upiir's reading | Example `80 1f 1a 00 92 14 74` |
+|---|---|---|
+| 0 | status, ignored | `80` |
+| 1 | battery, V × 10 | `1f` = 3.1 V |
+| 2 | temperature, °C, no offset | `1a` = 26 °C |
+| 3–4 | pressure, psi × 10, big-endian | `0092` = 14.6 psi |
+| 5–6 | checksum, ignored | `14 74` |
+
+The same layout fits matthewgream's example (`80 1e 18 00 97 a4 92` → 3.0 V,
+24 °C) and bkbilly's Type B, which keys it on service UUID `000027a5-…`
+(bkbilly reads bytes 0–1 as the company ID, so its "voltage" is the company
+ID's high byte, which is the same byte).
+
+**The sources disagree on the pressure's zero.** upiir shows the raw value as
+psi (14.6 psi in the example). bkbilly subtracts 145 (`(raw − 145) / 10`),
+and matthewgream's example decodes to 0.6 psi, which is raw 151 − 145. An
+unmounted sensor reading about one atmosphere (14.5–14.7 psi) suggests the
+field is **absolute pressure** and tyre (gauge) pressure is `raw/10 − 14.5`
+(my reading of the three examples: U). Taking upiir's formula as it is would
+read about 14.5 psi high on every tyre. Settle it with a gauge (step 1).
+
+The 16-bit field doesn't limit the range; the sensor's own rating does. The
+checksum algorithm is unknown (matthewgream), so frames can't be checked yet;
+a decoder has to reject implausible values instead.
+
+upiir's sketch also shows that **an ESP32 can be the receiver.** That matters
+for the trailer: see design point 2.
+
 Things these sources agree on, and what they mean for this project:
 
 - **Units differ between families.** Some report absolute pressure and
@@ -142,6 +186,10 @@ Follows the existing rules. Nothing below is built.
    the rear of the cab. This keeps the onboard radio for the phone and Wi-Fi
    and puts the receiver closer to the trailer. If step 2 shows the onboard
    radio reaches every wheel and step 3 shows no audio dropouts, skip it.
+   If even the rear of the cab is too far, the alternative is an ESP32
+   receiver (as in upiir's sketch) farther back, sending decoded frames to
+   the Pi over USB or Wi-Fi. That's another box to power and protect, so
+   only if a measurement calls for it. It must never forward over CAN.
 3. **Sensors are bound by address, in configuration:** truck LF, RF, LR, RR
    (spare optional) and trailer positions, with the trailer as its own
    profile that can be off (no trailer hitched). A sensor heard but not
