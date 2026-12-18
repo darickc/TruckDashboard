@@ -4,7 +4,11 @@
   yet: one gets written once the sensors are in hand and their broadcast is
   captured (step 1 below).
 - **Asked by:** the owner, about the Hyphoon kit with four external sensors
-  (Amazon ASIN B0HHFK2BLL), for the truck and the trailer.
+  (Amazon ASIN B0HHFK2BLL), for the truck and the trailer. On 2026-12-18 the
+  owner proposed the [B-Qtech kit](#second-candidate-the-b-qtech-8-sensor-kit)
+  instead: 8 sensors, 0–200 psi, a repeater. The trailer has **4 tyres**
+  (owner, 2026-12-18), so 8 sensors cover the truck and the trailer with no
+  spare.
 
 Status letters as in the [compatibility matrix](compatibility-matrix.md):
 **V** official or maker source, **F** forum or secondary source,
@@ -58,6 +62,80 @@ are sold.
 
 The store listing's phrase "compatible BLE TPMS sensors" suggests the app
 reads a common white-label format rather than its own. That is a guess (U).
+
+## Second candidate: the B-Qtech 8-sensor kit
+
+Owner's link (2026-12-18): Amazon ASIN B0HCBTR646. The owner reads it as
+**0–200 psi, a repeater, 8 sensors, and an app it pairs with**. Amazon
+returned HTTP 503 to two fetches, and the in-app browser isn't allowed on
+amazon.com, so the listing itself has **not been read here**. What follows is
+from search results and other B-Qtech listings, which disagree with each
+other.
+
+| Fact | Status | Source |
+|---|---|---|
+| A B-Qtech "Wireless TPMS with 8 External Sensors, 0-200 Psi" with a Bluetooth app for iOS and Android | F (search-result title) | Amazon search result, not opened |
+| B-Qtech sells many kits with different ranges: 0–95, 0–108, 0–116, 0–144, 0–199 psi; some have their own colour or solar display, some only an app. Its solar 8-sensor kit's repeater claims about 98 ft | F | [B-Qtech on amazon.ca](https://www.amazon.ca/Tire-Pressure-Monitoring-System-B-Qtech/s?rh=n%3A7420881011%2Cp_89%3AB-Qtech), [eBay](https://www.ebay.com/sch/i.html?_nkw=B-qtech&ssPageName=GSTL), search summaries |
+| B-Qtech's app-only kits name the app **DJTPMS** (Amazon listings) or **ITPMS** (a Walmart listing), and describe binding a sensor by a 6-character code, a QR code or automatically | F | Search summaries; [Walmart](https://www.walmart.com/ip/Motorcycle-Tire-Pressure-Monitoring-System-Temperature-Alarm-Wireless-TPMS-2-Black-External-Sensors-Motorcycle-Ebike-Bicycle/14755023455) |
+| Which app, which sensor format, and what the repeater is, **for this ASIN** | **U** | The listing, the manual in the box, or a capture |
+
+**Both of those apps belong to sensor families that are already decoded, and
+both are read passively, from advertisements:**
+
+- **DJTPMS** ([Zen3515/djtpms](https://github.com/Zen3515/djtpms), a Home
+  Assistant integration): "uses passive Bluetooth scanning only and does not
+  connect to the device". Its code (`custom_components/djtpms/ble.py`,
+  `const.py`, read 2026-12-18) reads a 12-byte payload: battery V × 10,
+  temperature °C as a signed byte, **absolute pressure in kPa** as a
+  big-endian 16-bit value (gauge = absolute − 101), and a CRC-8 (polynomial
+  0x2F, initial 0xDF) that the code checks over the company ID and the four
+  value bytes. Unlike the "BR" sensors, these frames can be checked. The
+  company ID changes from frame to frame, so the code accepts any payload whose
+  CRC passes. A gauge pressure of 200 psi is about 1,380 kPa; absolute, about
+  1,480, which fits easily in 16 bits.
+- **ITPMS (K)**, the "WODHMIEY" sensors
+  ([tpms_ble#27](https://github.com/bkbilly/tpms_ble/issues/27), decoded as
+  bkbilly's Type D): company ID 0x00AC, service UUID 0xFBB0, and the sensor's
+  address reversed at the end of the frame. Pressure is a byte plus an
+  overflow bit × 3.144 kPa ("confirmed via decompiled app source", by the
+  issue's author). That's at most 511 × 3.144 ≈ 1,607 kPa (about 233 psi) in
+  steps of about 0.46 psi (my arithmetic, U). A second chip sold under the
+  same name (company ID 0x0969) carried no readings in its advertisements and
+  may need a GATT connection. Nobody has decoded that one.
+
+**"It pairs with the app"** probably means the app's binding step: scan the
+sensor's QR sticker or type its code to put it on a wheel. In both decoded
+families that binding is only in the app. tpms_ble's maintainer: "The add
+device doesn't do anything. The devices are auto discovered." So pairing in
+the app doesn't stop the Pi from listening, **unless** the kit has the
+GATT-only chip, or the repeater is a receiver the phone connects to rather
+than a relay. That is the first thing to check (step 1).
+
+**The repeater** is the open question for the Pi. Bluetooth TPMS repeaters
+from Dill and Dynamic take 12 or 24 V and extend the sensors' range; the
+Dynamic one "needs no pairing"
+([Dill manual](https://www.dillvalves.com/wp-content/uploads/1604%20&%201606%20BLE%20TPMS%20User's%20Guide.pdf),
+[Dynamic manual](https://info.johndow.com/hubfs/Dynamic%20BLE%20TPMS%20App%20Manual%202%2017%2023.pdf)).
+Others relay 433.92 MHz radio rather than Bluetooth
+([Totem](https://totemtek.com/products/tires-management/tpms/tpms-signal-repeater-strengthen-tpms-to-longer-distance-for-more-tires/)).
+How B-Qtech's works is **U**. A capture at the dash with the repeater on and
+off settles it. If it re-broadcasts the sensors' frames, the Pi gets them like
+the phone does and the extra USB adapter may not be needed. If it's something
+else, the plan below (an adapter at the rear of the cab) still holds.
+
+**Address rotation:** one integrator says DJTPMS sensors change their
+Bluetooth address and identifies a wheel by the payload instead
+([Muse Gadget](https://www.skytech.co.th/muse-gadget/how-it-works/), F).
+djtpms's README leaves six bytes of the frame unlabelled; one of them may be
+the sensor's ID. If addresses rotate, binding by address (design point 3)
+won't work.
+
+**Compared with Hyphoon:** B-Qtech gives 8 sensors (the truck plus the
+4-tyre trailer), 0–200 psi (if the listing says so) and a repeater, and its
+likely apps are both decoded, one of them with a checksum. Hyphoon gives 4
+sensors, an unknown range, no repeater and an unknown format. **B-Qtech is the
+better fit, if the listing confirms 0–200 psi and an app-only (Bluetooth)
+kit.**
 
 ## How BLE TPMS sensors talk
 
@@ -190,11 +268,13 @@ Follows the existing rules. Nothing below is built.
    receiver (as in upiir's sketch) farther back, sending decoded frames to
    the Pi over USB or Wi-Fi. That's another box to power and protect, so
    only if a measurement calls for it. It must never forward over CAN.
-3. **Sensors are bound by address, in configuration:** truck LF, RF, LR, RR
+3. **Sensors are bound by ID, in configuration:** truck LF, RF, LR, RR
    (spare optional) and trailer positions, with the trailer as its own
-   profile that can be off (no trailer hitched). A sensor heard but not
-   configured is listed in Settings with its address, for binding. It is
-   never shown on a wheel.
+   profile that can be off (no trailer hitched). The ID is the Bluetooth
+   address, or a sensor ID in the payload if the family rotates addresses
+   (DJTPMS may; see the B-Qtech section). A sensor heard but not configured
+   is listed in Settings with its ID, for binding. It is never shown on a
+   wheel.
 4. **Every reading carries its age.** Stale after a configurable time with
    the truck moving (sensors may be quiet when parked, so parked readings
    show their age, not a fault). Stale is drawn as stale (rule 4).
@@ -229,7 +309,11 @@ the factory wheel sensors and not the trailer, so it doesn't replace this.
    service data, and the app's pressure, temperature and battery for each
    frame in [bench-log.md](bench-log.md). Match it to a family above, or
    decode a new one. Two or more pressures per sensor are needed to check a
-   formula.
+   formula. Also check: whether readings keep coming after the app has bound
+   the sensors and while the phone's app is closed (they're advertisements,
+   not a connection); whether the address stays the same across frames; and,
+   with the repeater powered and then unpowered, whether it re-broadcasts the
+   sensors' frames or shows up as a device of its own.
 2. **[TRUCK] Range:** with the trailer hitched, log RSSI and gaps between
    advertisements for each trailer sensor at the dash (onboard radio) and at
    the rear of the cab (USB adapter), driving, not only parked.
@@ -243,7 +327,8 @@ the factory wheel sensors and not the trailer, so it doesn't replace this.
 | Question | Blocks |
 |---|---|
 | The door placard's cold pressures, and the max pressure on the truck's and trailer's sidewalls | Choosing sensors with enough range; example thresholds |
-| How many trailer tyres (single or tandem axle), and is it always the same trailer? | Sensor count; trailer profiles |
+| ~~How many trailer tyres?~~ **4** (owner, 2026-12-18). Still open: is it always the same trailer? | Trailer profiles |
+| Which app does the B-Qtech B0HCBTR646 listing or manual name, and does it confirm 0–200 psi with no separate display? | Choosing the kit; which decoder |
 | Metal or rubber valve stems on the truck and the trailer? Cap sensors add weight on the stem, and sellers commonly advise metal stems (U) | Installation |
 | Is the spare to be monitored? | Sensor count |
 | Do you want the phone app as well, or only the dashboard? | Nothing technical; both can listen at once if the sensors only advertise |
