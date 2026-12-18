@@ -63,14 +63,15 @@ pub fn load_bindings(path: &Path) -> Result<Option<Bindings>, String> {
     }
 }
 
-/// Reads the limits file. Missing: the examples (and says so).
+/// Reads the limits file. Missing, or not setting every axle's target:
+/// the limits are (partly) examples, and the status says so.
 pub fn load_limits(path: Option<&Path>) -> Result<(Limits, bool), String> {
     let Some(path) = path else {
         return Ok((Limits::default(), true));
     };
     match std::fs::read_to_string(path) {
         Ok(text) => Limits::from_json(&text)
-            .map(|l| (l, false))
+            .map(|l| (l, !Limits::sets_every_target(&text)))
             .map_err(|e| format!("{}: {e}", path.display())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((Limits::default(), true)),
         Err(e) => Err(format!("{}: {e}", path.display())),

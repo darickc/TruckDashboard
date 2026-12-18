@@ -27,7 +27,10 @@ mkdir -p /tmp/f250/audio
 AU=$!
 ./target/debug/network --listen "$NETWORK" --simulate &
 NW=$!
-./target/debug/tpms --listen "$TPMS" --simulate "${TPMS_SCENARIO:-normal}" --state /tmp/f250/tpms/state.json &
+# TPMS_LIMITS: a limits file (ADR-0057), e.g. a short stale_after_min to see a
+# quiet sensor go stale sooner.
+./target/debug/tpms --listen "$TPMS" --simulate "${TPMS_SCENARIO:-normal}" --state /tmp/f250/tpms/state.json \
+  ${TPMS_LIMITS:+--limits "$TPMS_LIMITS"} &
 TP=$!
 trap 'kill $GW $NV $AU $NW $TP 2>/dev/null || true' EXIT
 sleep 1

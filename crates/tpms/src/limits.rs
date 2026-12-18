@@ -115,6 +115,23 @@ impl Limits {
         Ok(l)
     }
 
+    /// Whether the file sets every axle's target (truck front, truck rear,
+    /// trailer). Only then are the limits the owner's; a file that changes
+    /// only the stale time, or one axle, still leaves example targets, and
+    /// the screen keeps saying "Example limits" (rule 10).
+    pub fn sets_every_target(text: &str) -> bool {
+        serde_json::from_str::<serde_json::Value>(text)
+            .ok()
+            .and_then(|v| {
+                v.as_object().map(|o| {
+                    ["truck_front", "truck_rear", "trailer"]
+                        .iter()
+                        .all(|k| o.contains_key(*k))
+                })
+            })
+            .unwrap_or(false)
+    }
+
     fn check(&self) -> Result<(), String> {
         for (name, t) in [
             ("truck_front", self.truck_front),
@@ -222,6 +239,18 @@ mod tests {
         assert_eq!(l.verified, vec![Position::TruckLf]);
         assert!((l.low_kpa(Position::TruckLf) - 45.0 * KPA_PER_PSI).abs() < 1e-6);
         assert!((l.high_kpa(Position::TruckLf) - 72.0 * KPA_PER_PSI).abs() < 1e-6);
+    }
+
+    #[test]
+    fn limits_are_examples_until_every_target_is_set() {
+        assert!(!Limits::sets_every_target(r#"{"stale_after_min": 2}"#));
+        assert!(!Limits::sets_every_target(
+            r#"{"trailer": {"target_psi": 65}}"#
+        ));
+        assert!(Limits::sets_every_target(
+            r#"{"truck_front": {"target_psi": 60}, "truck_rear": {"target_psi": 70}, "trailer": {"target_psi": 65}}"#
+        ));
+        assert!(!Limits::sets_every_target("not json"));
     }
 
     #[test]

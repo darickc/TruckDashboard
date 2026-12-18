@@ -68,7 +68,9 @@ async fn main() -> ExitCode {
         }
     };
     if example_limits {
-        eprintln!("[tpms] no limits file: using the built-in examples (not the placard)");
+        eprintln!(
+            "[tpms] example limits: no limits file, or one that doesn't set every axle's target (not the placard)"
+        );
     }
     let bindings = match load_bindings(&state) {
         Ok(Some(b)) => b,
