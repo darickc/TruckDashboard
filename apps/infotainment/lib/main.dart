@@ -37,6 +37,8 @@ import 'nav/vector_map.dart';
 import 'switch/switch_connection.dart';
 import 'switch/switch_state.dart';
 import 'telemetry/telemetry_store.dart';
+import 'tpms/tpms_connection.dart';
+import 'tpms/tpms_state.dart';
 import 'ui/app.dart';
 import 'ui/app_scope.dart';
 
@@ -86,6 +88,13 @@ const _audio = String.fromEnvironment('AUDIO', defaultValue: 'sim');
 /// (`unix:/run/f250-network/network.sock` on the Pi). Default: `sim`.
 const _network = String.fromEnvironment('NETWORK', defaultValue: 'sim');
 
+/// Tyre pressure (ADR-0057): `sim` (no tpms service: made-up sensors,
+/// labelled simulated), `none` (the Tyres screen says there is no
+/// service) or services/tpms's endpoint. Default: `sim` with the in-app
+/// simulator, `none` with the gateway, so a head unit without the service
+/// never shows made-up tyres.
+const _tpms = String.fromEnvironment('TPMS', defaultValue: 'auto');
+
 /// The simulated phone (AUDIO=sim) rings with a made-up call every this many
 /// seconds (`make ui-web SIM_CALL=30`); 0: never (ADR-0045).
 const _simCallSeconds = int.fromEnvironment('SIM_CALL_S');
@@ -111,6 +120,7 @@ Future<void> main() async {
             export: _export,
             audio: _audio,
             network: _network,
+            tpms: _tpms,
             scenario: _scenario,
             startAt: const Duration(seconds: _startSeconds))));
   } catch (e) {
@@ -130,6 +140,7 @@ Future<AppServices> createServices(
   String export = 'sim',
   String audio = 'sim',
   String network = 'sim',
+  String tpms = 'auto',
   String scenario = 'drive_cycle',
   Duration startAt = Duration.zero,
 }) async {
@@ -183,6 +194,13 @@ Future<AppServices> createServices(
   final WifiSource wifi =
       network == 'sim' ? SimulatedWifiSource() : connectWifi(GatewayEndpoint.parse(network));
   wifi.start();
+  final tpmsAt = tpms == 'auto' ? (source == 'gateway' ? 'none' : 'sim') : tpms;
+  final TpmsSource tyres = switch (tpmsAt) {
+    'sim' => SimulatedTpmsSource(),
+    'none' => UnavailableTpmsSource('no tyre pressure service on this head unit yet (ADR-0057)'),
+    _ => connectTpms(GatewayEndpoint.parse(tpmsAt)),
+  };
+  tyres.start();
   // The online map's tiles come from navigation too (ADR-0052).
   final OnlineMapSource onlineMap =
       nav == 'sim' ? UnavailableOnlineMapSource() : connectOnlineMap(GatewayEndpoint.parse(nav));
@@ -208,6 +226,7 @@ Future<AppServices> createServices(
           exports: exports,
           audio: audioSource,
           wifi: wifi,
+          tpms: tyres,
           onlineMap: onlineMap,
           power: PowerControl.forPlatform());
     case 'sim':
@@ -232,6 +251,7 @@ Future<AppServices> createServices(
           exports: exports,
           audio: audioSource,
           wifi: wifi,
+          tpms: tyres,
           onlineMap: onlineMap,
           power: PowerControl.forPlatform());
     default:

@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
 
 import '../audio/audio_state.dart';
 import '../cameras/camera_state.dart';
+import '../model/signal.dart';
+import '../model/units.dart';
+import '../tpms/tpms_state.dart';
 import '../telemetry/source_info.dart';
 import '../telemetry/warnings.dart';
 import 'app_scope.dart';
@@ -81,6 +84,75 @@ List<BannerAlert> audioAlerts(AudioStatus a) {
       detail: r.routingProblem,
       simulated: r.simulated,
     ),
+  ];
+}
+
+/// Formats a gauge pressure in the driver's units ("38.0 psi").
+String formatTyrePressure(double kpa, UnitSystem units) {
+  final u = displayUnitFor(Quantity.pressure, units);
+  return '${u.convert(kpa).toStringAsFixed(u.decimals)} ${u.label}';
+}
+
+/// Formats a tyre temperature in the driver's units ("31 °F").
+String formatTyreTemperature(double c, UnitSystem units) {
+  final u = displayUnitFor(Quantity.temperature, units);
+  return '${u.convert(c).toStringAsFixed(u.decimals)} ${u.label}';
+}
+
+/// The tyre pressure service's alerts (ADR-0057), worded in the driver's
+/// units. The service decides them; nothing here judges a pressure. A
+/// service that was reached and is lost, or a radio that isn't listening
+/// while sensors are bound, is an advisory: the tyres aren't being watched.
+List<BannerAlert> tpmsAlerts(TpmsView v, UnitSystem units) {
+  final bound = v.tyres.any((t) => t.sensorId.isNotEmpty && v.shown(t.position));
+  if (!v.live) {
+    return [
+      if (v.link == TpmsLink.lost && bound)
+        BannerAlert(
+          level: AlertLevel.advisory,
+          title: 'Tyre pressure unavailable',
+          detail: v.detail,
+          simulated: v.simulated,
+        ),
+    ];
+  }
+  if (!v.available && bound) {
+    return [
+      BannerAlert(
+        level: AlertLevel.advisory,
+        title: 'Tyre sensors not heard',
+        detail: v.detail.isEmpty ? "the tyre pressure service isn't listening" : v.detail,
+        simulated: v.simulated,
+      ),
+    ];
+  }
+  String kpa(double x) => formatTyrePressure(x, units);
+  return [
+    for (final a in v.alerts)
+      () {
+        final wheel = a.position.label;
+        final (title, detail) = switch (a.kind) {
+          TpmsAlertKind.low => ('$wheel tyre low', '${kpa(a.pressureKpa)}, target ${kpa(a.targetKpa)}'),
+          TpmsAlertKind.fastLeak => (
+            '$wheel tyre losing air',
+            '${kpa(a.rateKpaPerMin)} a minute, now ${kpa(a.pressureKpa)}',
+          ),
+          TpmsAlertKind.hot => ('$wheel tyre hot', formatTyreTemperature(a.temperatureC, units)),
+          TpmsAlertKind.high => ('$wheel tyre high', '${kpa(a.pressureKpa)}, target ${kpa(a.targetKpa)}'),
+          TpmsAlertKind.notHeard => (
+            '$wheel tyre sensor not heard',
+            'For ${formatAge(a.age)}; last ${kpa(a.pressureKpa)}',
+          ),
+          TpmsAlertKind.lowBattery => ('$wheel tyre sensor battery low', '${a.batteryV.toStringAsFixed(1)} V'),
+          TpmsAlertKind.unknown => ('$wheel tyre', "an alert this dashboard doesn't know"),
+        };
+        return BannerAlert(
+          level: a.level == TpmsAlertLevel.critical ? AlertLevel.critical : AlertLevel.advisory,
+          title: title,
+          detail: detail,
+          simulated: v.simulated,
+        );
+      }(),
   ];
 }
 
@@ -171,7 +243,7 @@ class ClearedAlerts extends ChangeNotifier {
 
 /// Every active alert the driver hasn't cleared, critical first; within a
 /// level "not polling" first, then the vehicle's (in the store's order), then
-/// the cameras', then audio's.
+/// the cameras', audio's, then the tyres'.
 List<BannerAlert> bannerAlerts(AppServices s) {
   final store = s.store;
   final all = [
@@ -187,6 +259,7 @@ List<BannerAlert> bannerAlerts(AppServices s) {
       }(),
     ...recordingAlerts(s.cameras.status.value),
     ...audioAlerts(s.audio.status.value),
+    ...tpmsAlerts(s.tpms.view.value, s.settings.units),
   ];
   // List.sort isn't stable; sort indices to keep the order within a level.
   final order = List.generate(all.length, (i) => i)

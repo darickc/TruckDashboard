@@ -14,6 +14,7 @@ const screenIcons = {
   AppScreen.diagnostics: Icons.monitor_heart_rounded,
   AppScreen.recordings: Icons.usb_rounded,
   AppScreen.phones: Icons.smartphone_rounded,
+  AppScreen.tyres: Icons.tire_repair_rounded,
 };
 
 const screenLabels = {
@@ -26,6 +27,7 @@ const screenLabels = {
   AppScreen.diagnostics: 'Diagnostics',
   AppScreen.recordings: 'Recordings',
   AppScreen.phones: 'Phone',
+  AppScreen.tyres: 'Tyres',
 };
 
 /// Back, at the top left of the status bar on every screen but Home, and

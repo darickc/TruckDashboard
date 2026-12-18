@@ -13,6 +13,7 @@ import '../screens/home_screen.dart';
 import '../screens/media_screen.dart';
 import '../screens/navigation_screen.dart';
 import '../screens/phones_screen.dart';
+import '../screens/tyres_screen.dart';
 import '../screens/recordings_screen.dart';
 import '../theme.dart';
 import 'alert_banner.dart';
@@ -89,7 +90,7 @@ class _AppShellState extends State<AppShell> {
       SizedBox(
         height: kStatusBarHeight,
         child: ListenableBuilder(
-          listenable: Listenable.merge([s.store, s.cameras.status, s.audio.status, s.cleared]),
+          listenable: Listenable.merge([s.store, s.cameras.status, s.audio.status, s.tpms.view, s.cleared]),
           builder: (context, _) =>
               bannerAlerts(s).isEmpty ? const StatusBar() : const AlertBanner(compact: true),
         ),
@@ -123,6 +124,7 @@ class _AppShellState extends State<AppShell> {
                       AppScreen.diagnostics => const DiagnosticsScreen(),
                       AppScreen.recordings => const RecordingsScreen(),
                       AppScreen.phones => const PhonesScreen(),
+                      AppScreen.tyres => const TyresScreen(),
                     },
                   );
                 },

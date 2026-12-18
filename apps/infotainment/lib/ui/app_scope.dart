@@ -21,6 +21,7 @@ import '../nav/search_state.dart';
 import '../nav/online_map.dart';
 import '../network/wifi_state.dart';
 import '../switch/switch_state.dart';
+import '../tpms/tpms_state.dart';
 import '../telemetry/calibration.dart';
 import '../telemetry/telemetry_store.dart';
 import 'banner_alerts.dart';
@@ -29,7 +30,8 @@ import 'banner_alerts.dart';
 /// other screen has Back at its top left (shell/nav_buttons.dart).
 ///
 /// `recordings` (copying recordings to a USB stick, ADR-0037) is opened from
-/// Cameras and `diagnostics` from Settings, not Home.
+/// Cameras, `diagnostics` from Settings and `tyres` (ADR-0057) from Gauges,
+/// not Home.
 enum AppScreen {
   home,
   gauges,
@@ -40,6 +42,7 @@ enum AppScreen {
   diagnostics,
   recordings,
   phones,
+  tyres,
 }
 
 /// The Phone screen's views (ADR-0045 phase 2): the phone's contacts, its
@@ -113,6 +116,7 @@ class AppServices {
     ExportSource? exports,
     AudioSource? audio,
     WifiSource? wifi,
+    TpmsSource? tpms,
     OnlineMapSource? onlineMap,
     SystemInfo? systemInfo,
     this.power = const NoPowerControl(),
@@ -128,6 +132,7 @@ class AppServices {
        exports = exports ?? SimulatedExportSource(),
        audio = audio ?? SimulatedAudioSource(autoRun: false),
        wifi = wifi ?? UnavailableWifiSource(),
+       tpms = tpms ?? UnavailableTpmsSource(),
        onlineMap = onlineMap ?? UnavailableOnlineMapSource(),
        systemInfo = systemInfo ?? SystemInfo.forPlatform(),
        assert(
@@ -160,6 +165,10 @@ class AppServices {
   /// it. Settings › Wi-Fi sets it; the Nav screen asks it whether the Pi is
   /// on a network.
   final WifiSource wifi;
+
+  /// Tyre pressure: services/tpms from the sensors' advertisements
+  /// (ADR-0057), or a simulation of it. The Tyres screen and the banner.
+  final TpmsSource tpms;
 
   /// The online map: Mapbox's tiles through services/navigation (ADR-0052).
   final OnlineMapSource onlineMap;

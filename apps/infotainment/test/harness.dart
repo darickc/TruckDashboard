@@ -1,5 +1,6 @@
 import 'package:f250_infotainment/nav/online_map.dart';
 import 'package:f250_infotainment/network/wifi_state.dart';
+import 'package:f250_infotainment/tpms/tpms_state.dart';
 import 'package:f250_infotainment/audio/audio_state.dart';
 import 'package:f250_infotainment/cameras/camera_state.dart';
 import 'package:f250_infotainment/cameras/simulated_camera_source.dart';
@@ -62,6 +63,7 @@ class Harness {
       ExportSource? exports,
       AudioSource? audio,
       WifiSource? wifi,
+      TpmsSource? tpms,
       OnlineMapSource? onlineMap,
       SystemInfo? systemInfo}) async {
     tester.view.physicalSize = const Size(800, 480);
@@ -94,6 +96,7 @@ class Harness {
       exports: exports,
       audio: audio,
       wifi: wifi,
+      tpms: tpms,
       onlineMap: onlineMap,
       systemInfo: systemInfo ?? FixedSystemInfo(SystemFacts.unavailable('not set by the test')),
       power: power,

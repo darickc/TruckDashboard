@@ -23,10 +23,15 @@ void main() {
     expect(find.byKey(const ValueKey('screen-home')), findsOneWidget);
     expect(back, findsNothing);
     expect(home, findsNothing);
-    // Recordings is opened from Cameras (ADR-0037), Diagnostics from Settings.
+    // Recordings is opened from Cameras (ADR-0037), Diagnostics from
+    // Settings, Tyres from Gauges (ADR-0057).
     expect(homeButtons.toSet(),
-        AppScreen.values.toSet()..remove(AppScreen.home)..remove(AppScreen.recordings)..remove(AppScreen.diagnostics),
-        reason: 'Home reaches every screen but Recordings and Diagnostics');
+        AppScreen.values.toSet()
+          ..remove(AppScreen.home)
+          ..remove(AppScreen.recordings)
+          ..remove(AppScreen.diagnostics)
+          ..remove(AppScreen.tyres),
+        reason: 'Home reaches every screen but Recordings, Diagnostics and Tyres');
     expect(homeButtons, contains(AppScreen.phones), reason: 'Phones has its own Home button');
     for (final screen in homeButtons) {
       final button = find.byKey(ValueKey('home-${screen.name}'));
