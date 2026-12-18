@@ -1,0 +1,201 @@
+# Bluetooth tyre pressure (TPMS) for the truck and the trailer: research
+
+- **Status:** Research only (2026-12-17). Nothing bought, nothing tested. No ADR
+  yet: one gets written once the sensors are in hand and their broadcast is
+  captured (step 1 below).
+- **Asked by:** the owner, about the Hyphoon kit with four external sensors
+  (Amazon ASIN B0HHFK2BLL), for the truck and the trailer.
+
+Status letters as in the [compatibility matrix](compatibility-matrix.md):
+**V** official or maker source, **F** forum or secondary source,
+**U** unverified, **T** tested here with a log entry.
+
+## Summary
+
+1. **This is possible without touching the vehicle bus.** Cheap BLE TPMS
+   sensors broadcast their readings in BLE advertisements. A listener decodes
+   them without pairing or transmitting anything to the sensor. ADR-0007 is
+   about the vehicle bus, and TPMS doesn't use it (F, see the decoders below).
+2. **What format the Hyphoon sensors send is unknown.** Its Amazon page
+   wouldn't load here, and Hyphoon publishes no protocol. The open-source
+   decoders know at least nine sensor families. The first step is to capture
+   the kit's advertisements and match them to one (U).
+3. **The pressure range has to be checked before buying.** The kit is sold
+   "for Cars & SUVs". An F-250's LT tyres usually run much higher than a car's
+   (load range E sidewalls are commonly rated to 80 psi). A sensor that tops
+   out near a car's range would read wrong or alarm on this truck. Read the
+   door placard and the sidewalls, and compare them with the kit's rated range
+   (U).
+4. **Range to the trailer's tyres is the hard part.** Trailer TPMS kits from
+   every maker found ship with, or recommend, a repeater for trailers.
+   Hyphoon doesn't list one. The Pi sits in the dash behind a steel cab, and
+   its one radio also carries Wi-Fi, A2DP and calls. The plan below adds a
+   **USB Bluetooth adapter on an extension at the rear of the cab**, used
+   only for TPMS (U until measured).
+5. **The phone app and the dashboard can both listen at once**, if the
+   sensors are advertisers like the known families: an advertisement is a
+   broadcast. Nothing needs to pair with the Pi (U for Hyphoon).
+
+## The Hyphoon kit
+
+Amazon's page returned HTTP 503 to a fetch and the browser pane is not allowed
+on amazon.com, so everything here is from search-result titles, a review
+roundup and the app's store listing. **Read the actual listing before
+buying**: the sensor's pressure range, its battery, and whether single sensors
+are sold.
+
+| Fact | Status | Source |
+|---|---|---|
+| Kit: four external (valve-cap) sensors, Bluetooth, "for Cars & SUVs"; Apple CarPlay and iOS app alerts; the AU listing also says Android and Android Auto | F | Search-result titles for [amazon.com](https://www.amazon.com/Hyphoon-Pressure-Monitoring-Bluetooth-Compatible/dp/B0HHFK2BLL) and [amazon.com.au](https://www.amazon.com.au/Hyphoon-Pressure-Monitoring-Bluetooth-Compatible/dp/B0HHFK2BLL) |
+| Model name "Hyphoon M11"; a spare tyre needs its own sensor | F | [Pro Auto Talk roundup](https://proautotalk.com/best-bluetooth-tpms-systems/) |
+| Android app `tech.hyphoon.tpms`: "compatible BLE TPMS sensors", sold separately; pressure, temperature, battery, last reading time; keeps receiving broadcasts in the background; no account; data stays on the phone | F (a search summary; the Play page returned no content to a fetch) | [Google Play](https://play.google.com/store/apps/details?id=tech.hyphoon.tpms) |
+| Pressure range, accuracy, battery type and life, update interval, waterproofing, FCC ID | **U**: not found | Read the listing or the box |
+| Which advertisement format (family below) the sensors use | **U** | Capture it (step 1) |
+| Whether Hyphoon sells single sensors (the trailer needs 2 or 4 more) | **U** | Listing or seller |
+| Hyphoon also sells two-sensor motorcycle kits | F | [Amazon](https://www.amazon.com/Hyphoon-Motorcycle-Bluetooth-Pressure-temperature/dp/B0GYR9XDZS) |
+
+The store listing's phrase "compatible BLE TPMS sensors" suggests the app
+reads a common white-label format rather than its own. That is a guess (U).
+
+## How BLE TPMS sensors talk
+
+None of this is official: each format below is reverse engineered by the
+project that decodes it. Pressure and temperature formulas are often fitted
+to a few gauge readings (F).
+
+[bkbilly/tpms_ble](https://github.com/bkbilly/tpms_ble), a Home Assistant
+integration, listens passively ("passive connection") and decodes nine
+families, told apart by service data, service UUID, local name or Bluetooth
+SIG company ID (`custom_components/tpms_ble/tpms_parser/parser.py`, read
+2026-12-17):
+
+| Type | App it matches | Identified by |
+|---|---|---|
+| A | TPMSII | company ID 256, 16-byte manufacturer data |
+| B | SYTPMS | service UUID `000027a5-…` |
+| C | Michelin TMS | company ID 2088 |
+| D | ITPMS (K), LYTPMS ("WODHMIEY") | company ID 172 |
+| E | FOBO TPMS | service data UUIDs `…0126`, `…012a`, `…ee00`; company ID 295 |
+| F | HRTPMS | service UUID `0000a827-…` |
+| G | Ai TPMS (AI-8000) | name starts `AI-`, or address starts `12:30:AF` |
+| H | TC.TPMS | service UUID `0000a828-…` |
+| I | PressureTech | company ID 4246 or 4263 |
+
+Other decoders: Tesla-protocol sensors (Autel MX-Sensor BLE and clones,
+company ID 0x022B) in
+[anufryieu/tesla-tpms-ble](https://github.com/anufryieu/tesla-tpms-ble); a
+7-byte SYTPMS-style format with an unknown 16-bit checksum in
+[matthewgream/BluetoothTPMS](https://github.com/matthewgream/BluetoothTPMS);
+SY-4300 and YC-0001 in
+[aveshev/persistent-tpms#183](https://github.com/aveshev/persistent-tpms/pull/183);
+and a motorcycle sensor whose company ID changes in every advertisement in
+the [DJTPMS release](https://community.home-assistant.io/t/release-djtpms-tire-pressure-monitoring-system-using-ble/983523).
+
+Things these sources agree on, and what they mean for this project:
+
+- **Units differ between families.** Some report absolute pressure and
+  subtract an atmosphere; some offset kPa or psi. One formula per family,
+  tested against a gauge, as for any `IMPORTED_UNVERIFIED` signal.
+- **Some sensors go quiet or cache readings while parked.** The WODHMIEY
+  report says so ([tpms_ble#27](https://github.com/bkbilly/tpms_ble/issues/27)).
+  A quiet sensor is normal when parked and a fault when driving. The
+  dashboard has to show the reading's age either way, never an old reading as
+  current (rule 4).
+- **Battery is sometimes only a voltage.** A percentage is a curve someone
+  fitted (bkbilly's runs 2.6 V = 0 % to 3.3 V = 100 %).
+
+## Range to the trailer
+
+| Finding | Status | Source |
+|---|---|---|
+| ASA (iN-Command) had no range figure without its repeater and says always to use it for trailers | F | [etrailer Q&A](https://www.etrailer.com/question-730597.html) |
+| Repeaters are mounted outside, between the rear axle and the cab or king pin (iN-Command, TireMinder), or inside (CURT); iN-Command's needs 12/24 V | F | etrailer listings and Q&A, above |
+| Dill sells a repeater for its Bluetooth kit; Schrader's AirCheck BLE kit claims up to 738 ft with its range extender (maker claim) | F | [Dill repeater](https://tirerack.com/tpms/dill-tpms-signal-repeater-for-dill-tpms-kit), [Schrader kit](https://www.tirerack.com/tpms/schrader-aircheck-ble-4-sensor-retrofit-tpms-kit-with-range-extender) |
+| How far a Hyphoon sensor reaches from a trailer wheel to the dash, through the cab | **U** | Measure (step 2) |
+
+A repeater for a phone app is no use to the Pi unless it re-broadcasts the
+sensors' own advertisements. Most are sold for one maker's display. Moving the
+**receiver** back is simpler: a USB Bluetooth adapter on a USB extension,
+behind the rear seat or under the rear window.
+
+## The Pi's radio
+
+| Fact | Status | Source |
+|---|---|---|
+| BlueZ 5.86 on the image; Bluetooth belongs to BlueZ, and audio-manager owns pairing | V | [matrix](compatibility-matrix.md), [ADR-0023](../architecture/adr/0023-bluetooth-belongs-to-bluez.md), [ADR-0039](../architecture/adr/0039-audio-manager.md) |
+| `bluer` 0.17 is already a dependency (vehicle-gateway's RFCOMM feature) | V | `services/vehicle-gateway/Cargo.toml` |
+| bluer offers a discovery filter (`DiscoveryTransport::Le`, `duplicate_data: true` so that every advertisement updates `ManufacturerData`/`ServiceData`) and an advertisement monitor (`AdvertisementMonitorManager1`) | V | bluer API docs (Context7, `/bluez/bluer`) |
+| Whether the AdvertisementMonitor API needs `bluetoothd --experimental` on 5.86 (the image already runs it for cover art) and whether the Pi's controller supports passive monitor offload | **U** | Read BlueZ 5.86's `doc/`; try it on the bench Pi |
+| Whether continuous LE scanning on the onboard radio breaks up A2DP, calls or Wi-Fi | **U** | Bench check: scan while streaming and on a call. A second adapter (below) avoids the question |
+| BlueZ discovery is active scanning by default (it sends scan requests to advertisers). That isn't the vehicle bus, so ADR-0007 doesn't cover it; it still has to be written down | V (BlueZ behaviour) / decision pending | — |
+
+## Proposed design (to confirm once the sensors are captured)
+
+Follows the existing rules. Nothing below is built.
+
+1. **A daemon, `services/tpms`**, beside `gps-clock` and `knob-link`, with
+   the decoders in **`crates/tpms`** (ADR-0008). It listens on a configured
+   adapter (`TPMS_ADAPTER=hci1`) and serves `f250.tpms.v1` over gRPC. The
+   UI reads it like every other service (rule 5). It never pairs, connects
+   to or writes to a sensor.
+2. **A USB Bluetooth adapter just for TPMS** (`hci1`), on an extension near
+   the rear of the cab. This keeps the onboard radio for the phone and Wi-Fi
+   and puts the receiver closer to the trailer. If step 2 shows the onboard
+   radio reaches every wheel and step 3 shows no audio dropouts, skip it.
+3. **Sensors are bound by address, in configuration:** truck LF, RF, LR, RR
+   (spare optional) and trailer positions, with the trailer as its own
+   profile that can be off (no trailer hitched). A sensor heard but not
+   configured is listed in Settings with its address, for binding. It is
+   never shown on a wheel.
+4. **Every reading carries its age.** Stale after a configurable time with
+   the truck moving (sensors may be quiet when parked, so parked readings
+   show their age, not a fault). Stale is drawn as stale (rule 4).
+5. **Thresholds are configuration, labelled as examples** (rule 10): a cold
+   target per axle from the door placard and the trailer's sidewalls, low
+   and high limits, fast-leak rate, temperature. Truck and trailer have
+   different targets.
+6. **Provenance:** a family's formula starts out `IMPORTED_UNVERIFIED` (it
+   comes from a reverse-engineered decoder). Each position becomes
+   `VERIFIED_ON_TRUCK` with a [VERIFICATION_LOG](../diagnostics/VERIFICATION_LOG.md)
+   entry comparing it with a calibrated gauge, cold.
+7. **Simulator:** recorded advertisements as test vectors in `crates/tpms`,
+   and a simulated TPMS source in `make sim` (a slow leak, a sensor that goes
+   quiet, a trailer unhitched), so `make test` never needs a sensor (rule 9).
+8. **Screens:** a truck/trailer tyre layout, and the existing alert banner
+   for low, high, fast leak and lost sensor on every screen. The knob
+   display could show a single "tyres OK / check" mark. Both are UI details
+   for later.
+
+The factory side stays as it is: the Torque export has Ford TPMS DIDs
+`22 2813`–`2816` on header `726` (`IMPORTED_UNVERIFIED`,
+[FORD_6_0_PIDS.md](../diagnostics/FORD_6_0_PIDS.md)). Whether this 2007
+truck has a TPMS module answering there is **unknown**. If it does, it reads
+the factory wheel sensors and not the trailer, so it doesn't replace this.
+
+## Steps, in order
+
+1. **[BENCH] Capture the sensors' advertisements** before writing any code:
+   with the kit's sensors on a tyre or a pump at known pressures,
+   `btmon` on the bench Pi (or a BLE scanner app on the phone) while the
+   Hyphoon app shows the readings. Record the address, the manufacturer or
+   service data, and the app's pressure, temperature and battery for each
+   frame in [bench-log.md](bench-log.md). Match it to a family above, or
+   decode a new one. Two or more pressures per sensor are needed to check a
+   formula.
+2. **[TRUCK] Range:** with the trailer hitched, log RSSI and gaps between
+   advertisements for each trailer sensor at the dash (onboard radio) and at
+   the rear of the cab (USB adapter), driving, not only parked.
+3. **[BENCH] Coexistence:** scan continuously on the onboard radio while
+   streaming A2DP and during a call; listen for dropouts and check Wi-Fi.
+4. Write the ADR (adapter, daemon, API, stale rules, active or passive
+   scanning), then `crates/tpms` with the captured frames as test vectors.
+
+## Questions for the owner
+
+| Question | Blocks |
+|---|---|
+| The door placard's cold pressures, and the max pressure on the truck's and trailer's sidewalls | Choosing sensors with enough range; example thresholds |
+| How many trailer tyres (single or tandem axle), and is it always the same trailer? | Sensor count; trailer profiles |
+| Metal or rubber valve stems on the truck and the trailer? Cap sensors add weight on the stem, and sellers commonly advise metal stems (U) | Installation |
+| Is the spare to be monitored? | Sensor count |
+| Do you want the phone app as well, or only the dashboard? | Nothing technical; both can listen at once if the sensors only advertise |
