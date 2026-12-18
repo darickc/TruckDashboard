@@ -25,8 +25,6 @@ class Position extends $pb.ProtobufEnum {
       Position._(3, _omitEnumNames ? '' : 'POSITION_TRUCK_LR');
   static const Position POSITION_TRUCK_RR =
       Position._(4, _omitEnumNames ? '' : 'POSITION_TRUCK_RR');
-  static const Position POSITION_TRUCK_SPARE =
-      Position._(5, _omitEnumNames ? '' : 'POSITION_TRUCK_SPARE');
 
   /// The trailer's front axle, left and right.
   static const Position POSITION_TRAILER_FL =
@@ -46,7 +44,6 @@ class Position extends $pb.ProtobufEnum {
     POSITION_TRUCK_RF,
     POSITION_TRUCK_LR,
     POSITION_TRUCK_RR,
-    POSITION_TRUCK_SPARE,
     POSITION_TRAILER_FL,
     POSITION_TRAILER_FR,
     POSITION_TRAILER_RL,

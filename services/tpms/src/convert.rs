@@ -14,7 +14,6 @@ pub fn position(p: Position) -> pb::Position {
         Position::TruckRf => pb::Position::TruckRf,
         Position::TruckLr => pb::Position::TruckLr,
         Position::TruckRr => pb::Position::TruckRr,
-        Position::TruckSpare => pb::Position::TruckSpare,
         Position::TrailerFl => pb::Position::TrailerFl,
         Position::TrailerFr => pb::Position::TrailerFr,
         Position::TrailerRl => pb::Position::TrailerRl,
@@ -104,6 +103,7 @@ pub fn status(
                 sensor_id: h.sensor_id.clone(),
                 label: h.label.clone().unwrap_or_default(),
                 reading: Some(reading(&h.reading)),
+                fitted_age_ms: h.fitted_age.map(ms),
             })
             .collect(),
         unsupported: a

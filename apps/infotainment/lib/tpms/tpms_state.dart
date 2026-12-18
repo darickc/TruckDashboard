@@ -10,7 +10,6 @@ enum TyrePosition {
   truckRf,
   truckLr,
   truckRr,
-  truckSpare,
   trailerFl,
   trailerFr,
   trailerRl,
@@ -23,12 +22,27 @@ enum TyrePosition {
     TyrePosition.truckRf => 'Right front',
     TyrePosition.truckLr => 'Left rear',
     TyrePosition.truckRr => 'Right rear',
-    TyrePosition.truckSpare => 'Spare',
     TyrePosition.trailerFl => 'Trailer left front',
     TyrePosition.trailerFr => 'Trailer right front',
     TyrePosition.trailerRl => 'Trailer left rear',
     TyrePosition.trailerRr => 'Trailer right rear',
   };
+
+  /// On its card, under the panel's name ("Truck" or "Trailer").
+  String get cardLabel => switch (this) {
+    TyrePosition.truckLf => 'Left front',
+    TyrePosition.truckRf => 'Right front',
+    TyrePosition.truckLr => 'Left rear',
+    TyrePosition.truckRr => 'Right rear',
+    TyrePosition.trailerFl => 'Front axle, left',
+    TyrePosition.trailerFr => 'Front axle, right',
+    TyrePosition.trailerRl => 'Rear axle, left',
+    TyrePosition.trailerRr => 'Rear axle, right',
+  };
+
+  /// "Truck, left front", "Trailer, front axle left".
+  String get fullLabel =>
+      '${isTrailer ? 'Trailer' : 'Truck'}, ${cardLabel.toLowerCase().replaceAll(',', '')}';
 
   /// Short, for the wheel tiles.
   String get short => switch (this) {
@@ -36,7 +50,6 @@ enum TyrePosition {
     TyrePosition.truckRf || TyrePosition.trailerFr => 'RF',
     TyrePosition.truckLr || TyrePosition.trailerRl => 'LR',
     TyrePosition.truckRr || TyrePosition.trailerRr => 'RR',
-    TyrePosition.truckSpare => 'Spare',
   };
 }
 
@@ -119,12 +132,19 @@ class Tyre {
 /// A sensor heard that no wheel has, offered for binding.
 @immutable
 class HeardSensor {
-  const HeardSensor({required this.sensorId, this.label = '', required this.reading});
+  const HeardSensor({required this.sensorId, this.label = '', required this.reading, this.fittedAge});
   final String sensorId;
 
   /// What's printed on the sensor, if the family says ("305DBE").
   final String label;
   final TyreReading reading;
+
+  /// How long ago its pressure jumped from off a tyre to on one: it was
+  /// just screwed onto a valve. Null if not seen.
+  final Duration? fittedAge;
+
+  /// Fitted in the last ten minutes: the service lists these first.
+  bool get justFitted => fittedAge != null && fittedAge! < const Duration(minutes: 10);
 }
 
 /// A device that looks like a tyre sensor whose readings can't be decoded.
@@ -246,7 +266,7 @@ class UnavailableTpmsSource implements TpmsSource {
 const _kpaPerPsi = 6.894757;
 
 /// Made-up sensors for the browser preview and tests, labelled simulated:
-/// eight on their wheels, one on none, the trailer hitched, every reading
+/// eight on their wheels (the spare isn't monitored), one on none, the trailer hitched, every reading
 /// steady and a few seconds old. services/tpms's `--simulate` has the
 /// leak scenarios; this one only binds and switches the trailer.
 class SimulatedTpmsSource implements TpmsSource {
@@ -273,7 +293,9 @@ class SimulatedTpmsSource implements TpmsSource {
   };
   final Map<String, double> _sensors = {
     for (final (i, psi) in _psi.values.indexed) _id(i + 1): psi,
-    _id(9): 35.0,
+    // Just screwed onto a tyre, and one still in the box.
+    _id(9): 60.0,
+    '30:5D:BE:00:00:0A': 0.4,
   };
   bool _trailer = true;
   int _tick = 0;
@@ -289,7 +311,7 @@ class SimulatedTpmsSource implements TpmsSource {
     temperatureC: 24,
     batteryV: 3.0,
     age: Duration(seconds: _tick % 4),
-    rssiDbm: -60,
+    rssiDbm: id.endsWith('0A') ? -78 : -60,
     family: 'ITPMS (K)',
   );
 
@@ -319,7 +341,13 @@ class SimulatedTpmsSource implements TpmsSource {
       ]),
       heard: List.unmodifiable([
         for (final id in _sensors.keys)
-          if (!_wheels.containsValue(id)) HeardSensor(sensorId: id, label: '305DBE', reading: _reading(id)),
+          if (!_wheels.containsValue(id))
+            HeardSensor(
+              sensorId: id,
+              label: '305DBE',
+              reading: _reading(id),
+              fittedAge: _sensors[id]! > 10 ? Duration(seconds: 8 + _tick) : null,
+            ),
       ]),
     );
   }

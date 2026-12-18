@@ -20,6 +20,14 @@ pub const LEAK_WINDOW: Duration = Duration::from_secs(5 * 60);
 pub const LEAK_MIN_SPAN: Duration = Duration::from_secs(60);
 /// A sensor no wheel has, unheard this long, is dropped from the list.
 pub const FORGET_UNBOUND: Duration = Duration::from_secs(30 * 60);
+/// Under this a sensor is off a tyre (one atmosphere reads near zero on
+/// gauge): 5 psi.
+pub const OFF_TYRE_KPA: f64 = 34.5;
+/// At least this, after reading off a tyre, and the sensor was just screwed
+/// onto a valve: 10 psi.
+pub const ON_TYRE_KPA: f64 = 69.0;
+/// A sensor fitted this recently goes to the top of the list for binding.
+pub const FITTED_RECENTLY: Duration = Duration::from_secs(10 * 60);
 /// A new history point at least this often, even with no change.
 const HISTORY_EVERY: Duration = Duration::from_secs(10);
 
@@ -38,6 +46,8 @@ struct Track {
     last: Sample,
     rssi: Option<i16>,
     history: VecDeque<(Duration, f64)>,
+    /// When its pressure jumped from off a tyre to on one.
+    fitted_at: Option<Duration>,
 }
 
 #[derive(Clone, Debug)]
@@ -102,6 +112,9 @@ pub struct HeardView {
     pub sensor_id: String,
     pub label: Option<String>,
     pub reading: ReadingView,
+    /// How long ago it went from off a tyre to on one: it was just screwed
+    /// onto a valve. The way to tell eight new sensors apart when binding.
+    pub fitted_age: Option<Duration>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -171,7 +184,11 @@ impl Tracker {
                         last: sample,
                         rssi: adv.rssi,
                         history: VecDeque::new(),
+                        fitted_at: None,
                     });
+                if t.last.pressure_kpa < OFF_TYRE_KPA && sample.pressure_kpa >= ON_TYRE_KPA {
+                    t.fitted_at = Some(now);
+                }
                 t.family = f.family;
                 t.label = f.label;
                 t.last = sample;
@@ -250,11 +267,19 @@ impl Tracker {
                     sensor_id: id.clone(),
                     label: t.label.clone(),
                     reading: self.view(t, now, false),
+                    fitted_age: t.fitted_at.map(|at| now.saturating_sub(at)),
                 });
             }
         }
-        out.heard
-            .sort_by_key(|h| std::cmp::Reverse(h.reading.rssi.unwrap_or(i16::MIN)));
+        // Just fitted first (the latest first), then the strongest.
+        out.heard.sort_by_key(|h| {
+            let fitted = h.fitted_age.filter(|a| *a < FITTED_RECENTLY);
+            (
+                fitted.is_none(),
+                fitted.unwrap_or_default(),
+                std::cmp::Reverse(h.reading.rssi.unwrap_or(i16::MIN)),
+            )
+        });
         out.unsupported = self
             .unsupported
             .iter()
@@ -293,12 +318,7 @@ impl Tracker {
         };
         let r = self.view(t, now, limits.verified.contains(&p));
         let alert = |level, kind| Alert {
-            // The spare isn't on the road: its alerts are advisories.
-            level: if p == Position::TruckSpare {
-                Level::Advisory
-            } else {
-                level
-            },
+            level,
             kind,
             position: p,
             pressure_kpa: r.pressure_kpa,
@@ -411,7 +431,7 @@ mod tests {
     fn a_wheel_with_no_sensor_and_a_sensor_not_yet_heard() {
         let t = Tracker::default();
         let a = t.assess(s(0), &Bindings::default(), &Limits::default());
-        assert_eq!(a.tyres.len(), 9);
+        assert_eq!(a.tyres.len(), 8);
         assert_eq!(lf(&a).state, TyreState::NoSensor);
         let a = t.assess(s(0), &bound(), &Limits::default());
         assert_eq!(lf(&a).state, TyreState::Waiting);
@@ -535,21 +555,10 @@ mod tests {
         let mut t = Tracker::default();
         t.ingest(s(0), &frame(rr, 20.0, 20.0));
         let a = t.assess(s(1), &b, &Limits::default());
-        assert_eq!(a.tyres[8].state, TyreState::Low);
+        assert_eq!(a.tyres[7].state, TyreState::Low);
         assert!(a.alerts.is_empty());
         b.trailer_hitched = true;
         assert_eq!(t.assess(s(1), &b, &Limits::default()).alerts.len(), 1);
-    }
-
-    #[test]
-    fn spare_alerts_are_advisories() {
-        let mut b = Bindings::default();
-        b.bind(Position::TruckSpare, LF_ID);
-        let mut t = Tracker::default();
-        t.ingest(s(0), &frame(LF, 20.0, 20.0));
-        let a = t.assess(s(1), &b, &Limits::default());
-        assert_eq!(a.alerts[0].kind, AlertKind::Low);
-        assert_eq!(a.alerts[0].level, Level::Advisory);
     }
 
     #[test]
@@ -580,6 +589,32 @@ mod tests {
         let a = t.assess(FORGET_UNBOUND, &bound(), &Limits::default());
         assert!(a.heard.is_empty());
         assert!(lf(&a).reading.is_some(), "a bound sensor is kept");
+    }
+
+    #[test]
+    fn a_sensor_screwed_on_is_offered_first() {
+        let mut t = Tracker::default();
+        let a = [0x30, 0x5d, 0xbe, 0, 0, 0x0a];
+        let b = [0x30, 0x5d, 0xbe, 0, 0, 0x0b];
+        let mut near = frame(b, 0.2, 20.0);
+        near.rssi = Some(-40);
+        t.ingest(s(0), &frame(a, 0.1, 20.0));
+        t.ingest(s(0), &near);
+        let none = Bindings::default();
+        let h = t.assess(s(1), &none, &Limits::default()).heard;
+        assert_eq!(h[0].sensor_id, "30:5D:BE:00:00:0B", "strongest first");
+        assert!(h.iter().all(|x| x.fitted_age.is_none()));
+        // A is screwed onto a 60 psi tyre.
+        t.ingest(s(30), &frame(a, 60.0, 20.0));
+        let h = t.assess(s(38), &none, &Limits::default()).heard;
+        assert_eq!(h[0].sensor_id, "30:5D:BE:00:00:0A");
+        assert_eq!(h[0].fitted_age, Some(s(8)));
+        // Ten minutes on it's no longer news.
+        let later = s(30) + FITTED_RECENTLY;
+        t.ingest(later, &frame(a, 60.0, 20.0));
+        t.ingest(later, &near);
+        let h = t.assess(later, &none, &Limits::default()).heard;
+        assert_eq!(h[0].sensor_id, "30:5D:BE:00:00:0B");
     }
 
     #[test]

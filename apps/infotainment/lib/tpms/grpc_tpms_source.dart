@@ -108,7 +108,6 @@ pb.Position positionToPb(TyrePosition p) => switch (p) {
   TyrePosition.truckRf => pb.Position.POSITION_TRUCK_RF,
   TyrePosition.truckLr => pb.Position.POSITION_TRUCK_LR,
   TyrePosition.truckRr => pb.Position.POSITION_TRUCK_RR,
-  TyrePosition.truckSpare => pb.Position.POSITION_TRUCK_SPARE,
   TyrePosition.trailerFl => pb.Position.POSITION_TRAILER_FL,
   TyrePosition.trailerFr => pb.Position.POSITION_TRAILER_FR,
   TyrePosition.trailerRl => pb.Position.POSITION_TRAILER_RL,
@@ -166,7 +165,13 @@ TpmsView tpmsViewFromPb(pb.TpmsStatus s) => TpmsView(
         ),
   ]),
   heard: List.unmodifiable([
-    for (final h in s.heard) HeardSensor(sensorId: h.sensorId, label: h.label, reading: _reading(h.reading)),
+    for (final h in s.heard)
+      HeardSensor(
+        sensorId: h.sensorId,
+        label: h.label,
+        reading: _reading(h.reading),
+        fittedAge: h.hasFittedAgeMs() ? Duration(milliseconds: h.fittedAgeMs.toInt()) : null,
+      ),
   ]),
   unsupported: List.unmodifiable([
     for (final u in s.unsupported)

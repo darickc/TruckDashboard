@@ -15,7 +15,6 @@ pub enum Position {
     TruckRf,
     TruckLr,
     TruckRr,
-    TruckSpare,
     /// The trailer's front axle, left.
     TrailerFl,
     TrailerFr,
@@ -25,12 +24,11 @@ pub enum Position {
 }
 
 impl Position {
-    pub const ALL: [Position; 9] = [
+    pub const ALL: [Position; 8] = [
         Position::TruckLf,
         Position::TruckRf,
         Position::TruckLr,
         Position::TruckRr,
-        Position::TruckSpare,
         Position::TrailerFl,
         Position::TrailerFr,
         Position::TrailerRl,
@@ -50,7 +48,6 @@ impl Position {
             Position::TruckRf => "Right front",
             Position::TruckLr => "Left rear",
             Position::TruckRr => "Right rear",
-            Position::TruckSpare => "Spare",
             Position::TrailerFl => "Trailer left front",
             Position::TrailerFr => "Trailer right front",
             Position::TrailerRl => "Trailer left rear",
@@ -73,7 +70,6 @@ pub struct Target {
 pub struct Limits {
     pub truck_front: Target,
     pub truck_rear: Target,
-    pub spare: Target,
     pub trailer: Target,
     /// Low: this fraction under the target. Example 0.25: the FMVSS 138
     /// warning point.
@@ -100,7 +96,6 @@ impl Default for Limits {
         Limits {
             truck_front: Target { target_psi: 60.0 },
             truck_rear: Target { target_psi: 60.0 },
-            spare: Target { target_psi: 60.0 },
             trailer: Target { target_psi: 50.0 },
             low_below_target: 0.25,
             high_above_target: 0.20,
@@ -124,7 +119,6 @@ impl Limits {
         for (name, t) in [
             ("truck_front", self.truck_front),
             ("truck_rear", self.truck_rear),
-            ("spare", self.spare),
             ("trailer", self.trailer),
         ] {
             if !(1.0..=200.0).contains(&t.target_psi) {
@@ -146,7 +140,6 @@ impl Limits {
         let t = match p {
             Position::TruckLf | Position::TruckRf => self.truck_front,
             Position::TruckLr | Position::TruckRr => self.truck_rear,
-            Position::TruckSpare => self.spare,
             _ => self.trailer,
         };
         t.target_psi * KPA_PER_PSI

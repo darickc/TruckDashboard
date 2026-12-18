@@ -295,11 +295,13 @@ class HeardSensor extends $pb.GeneratedMessage {
     $core.String? sensorId,
     $core.String? label,
     Reading? reading,
+    $fixnum.Int64? fittedAgeMs,
   }) {
     final result = HeardSensor._();
     if (sensorId != null) result.sensorId = sensorId;
     if (label != null) result.label = label;
     if (reading != null) result.reading = reading;
+    if (fittedAgeMs != null) result.fittedAgeMs = fittedAgeMs;
     return result;
   }
 
@@ -320,6 +322,9 @@ class HeardSensor extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'label')
     ..aOM<Reading>(3, _omitFieldNames ? '' : 'reading',
         subBuilder: Reading.$_createMessage)
+    ..a<$fixnum.Int64>(
+        4, _omitFieldNames ? '' : 'fittedAgeMs', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -374,6 +379,19 @@ class HeardSensor extends $pb.GeneratedMessage {
   void clearReading() => $_clearField(3);
   @$pb.TagNumber(3)
   Reading ensureReading() => $_ensure(2);
+
+  /// How long ago its pressure jumped from off a tyre (under 5 psi) to on
+  /// one (10 psi or more): it was just screwed onto a valve. Absent if not
+  /// seen since the service started. The heard list puts the ones fitted in
+  /// the last ten minutes first.
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get fittedAgeMs => $_getI64(3);
+  @$pb.TagNumber(4)
+  set fittedAgeMs($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFittedAgeMs() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearFittedAgeMs() => $_clearField(4);
 }
 
 /// A device that looks like a tyre sensor whose readings this service

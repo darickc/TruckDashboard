@@ -56,7 +56,7 @@ TpmsView view({List<Tyre>? tyres, List<TpmsAlert> alerts = const [], bool hitche
       tyres ??
       [
         for (final p in TyrePosition.values)
-          p == TyrePosition.truckSpare ? Tyre(position: p) : tyre(p, p.isTrailer ? 50 : 60, TyreState.ok),
+          tyre(p, p.isTrailer ? 50 : 60, TyreState.ok),
       ],
   alerts: alerts,
 );
@@ -84,10 +84,11 @@ void main() {
       expect(r.width, greaterThanOrEqualTo(kMinTouch), reason: p.name);
       expect(r.bottom, lessThanOrEqualTo(480), reason: p.name);
     }
-    expect(h.textOf('tyre-value-truckLf'), '60.0 psi');
-    expect(h.textOf('tyre-line-truckLf'), contains('20 s ago'));
-    expect(h.textOf('tyre-value-trailerRr'), '50.0 psi');
-    expect(h.textOf('tyre-value-truckSpare'), '—');
+    expect(h.textOf('tyre-value-truckLf'), '60.0');
+    expect(h.textOf('tyre-line-truckLf'), '77 °F · 20 s');
+    expect(h.textOf('tyre-value-trailerRr'), '50.0');
+    // A tyre that is fine says nothing more: no OK chip anywhere.
+    expect(find.text('OK'), findsNothing);
     expect(find.byKey(const ValueKey('tyres-example-limits')), findsOneWidget);
     expect(find.text('UNVERIFIED'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -104,8 +105,8 @@ void main() {
     await h.goTo(AppScreen.tyres);
     final rr = find.byKey(const ValueKey('tyre-truckRr'));
     expect(find.descendant(of: rr, matching: find.text('STALE')), findsOneWidget);
-    expect(h.textOf('tyre-line-truckRr'), contains('16 min ago'));
-    expect(h.textOf('tyre-value-truckRr'), '58.0 psi');
+    expect(h.textOf('tyre-line-truckRr'), 'Not heard for 16 min');
+    expect(h.textOf('tyre-value-truckRr'), '58.0');
     final value = tester.widget<Text>(find.byKey(const ValueKey('tyre-value-truckRr')));
     final p = Palette.night;
     expect(value.style?.color, p.textDim, reason: 'not drawn as current');
@@ -124,7 +125,7 @@ void main() {
     );
     await tester.pump();
     final lf = find.byKey(const ValueKey('tyre-truckLf'));
-    expect(find.descendant(of: lf, matching: find.text('NO SERVICE')), findsOneWidget);
+    expect(find.descendant(of: lf, matching: find.text('NO DATA')), findsOneWidget);
     expect(h.textOf('tyres-detail'), contains('unavailable'));
     expect(bannerAlerts(h.services).first.title, 'Tyre pressure unavailable');
   });
@@ -140,6 +141,12 @@ void main() {
             sensorId: '30:5D:BE:00:00:09',
             label: '305DBE',
             reading: TyreReading(pressureKpa: 240, rssiDbm: -70, family: 'ITPMS (K)'),
+            fittedAge: Duration(seconds: 8),
+          ),
+          HeardSensor(
+            sensorId: '30:5D:BE:00:00:0A',
+            label: '305DBE',
+            reading: TyreReading(pressureKpa: 2, rssiDbm: -85, family: 'ITPMS (K)'),
           ),
         ],
         unsupported: const [
@@ -149,12 +156,16 @@ void main() {
     );
     final h = await Harness.start(tester, tpms: src);
     await h.goTo(AppScreen.tyres);
-    await tapKey(tester, 'tyre-truckSpare');
+    await tapKey(tester, 'tyre-truckLf');
     expect(find.byKey(const ValueKey('tyres-heard-30:5D:BE:00:00:09')), findsOneWidget);
     expect(find.byKey(const ValueKey('tyres-unsupported-B0:E9:FE:12:34:56')), findsOneWidget);
+    expect(h.textOf('tyres-bind-title'), 'Truck, left front');
+    expect(find.byKey(const ValueKey('tyres-fitted-30:5D:BE:00:00:09')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tyres-fitted-30:5D:BE:00:00:0A')), findsNothing);
+    expect(find.textContaining('Off a tyre'), findsOneWidget);
     await tapKey(tester, 'tyres-heard-30:5D:BE:00:00:09');
-    expect(src.calls, ['bind truckSpare 30:5D:BE:00:00:09']);
-    expect(find.byKey(const ValueKey('tyre-truckSpare')), findsOneWidget, reason: 'back to the wheels');
+    expect(src.calls, ['bind truckLf 30:5D:BE:00:00:09']);
+    expect(find.byKey(const ValueKey('tyre-truckLf')), findsOneWidget, reason: 'back to the wheels');
   });
 
   testWidgets('the trailer switch hides its tyres', (tester) async {

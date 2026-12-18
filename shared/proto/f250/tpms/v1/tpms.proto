@@ -23,7 +23,9 @@ enum Position {
   POSITION_TRUCK_RF = 2;
   POSITION_TRUCK_LR = 3;
   POSITION_TRUCK_RR = 4;
-  POSITION_TRUCK_SPARE = 5;
+  // The spare isn't monitored (owner, 2026-12-18).
+  reserved 5;
+  reserved "POSITION_TRUCK_SPARE";
   // The trailer's front axle, left and right.
   POSITION_TRAILER_FL = 6;
   POSITION_TRAILER_FR = 7;
@@ -90,6 +92,11 @@ message HeardSensor {
   // three bytes of its address, "305DBE").
   string label = 2;
   Reading reading = 3;
+  // How long ago its pressure jumped from off a tyre (under 5 psi) to on
+  // one (10 psi or more): it was just screwed onto a valve. Absent if not
+  // seen since the service started. The heard list puts the ones fitted in
+  // the last ten minutes first.
+  optional uint64 fitted_age_ms = 4;
 }
 
 // A device that looks like a tyre sensor whose readings this service

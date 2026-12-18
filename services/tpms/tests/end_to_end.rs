@@ -119,27 +119,24 @@ async fn status_binding_and_trailer_over_the_socket() {
     assert!((r.pressure_kpa / 6.894_757 - 60.0).abs() < 0.5);
     assert_eq!(r.family, "ITPMS (K)");
     assert_eq!(r.provenance, pb::Provenance::ImportedUnverified as i32);
-    assert_eq!(
-        tyre(&s, pb::Position::TruckSpare).state,
-        pb::TyreState::NoSensor as i32
-    );
     assert!(s.alerts.is_empty(), "{:?}", s.alerts);
     let s = next_status(&mut stream, |s| !s.heard.is_empty()).await;
     assert_eq!(s.heard[0].sensor_id, "30:5D:BE:00:00:09");
     assert_eq!(s.heard[0].label, "305DBE");
 
-    // The unbound sensor onto the spare; it leaves the heard list.
+    // The unbound sensor onto the right front: it leaves the heard list,
+    // and the right front's old sensor joins it.
     c.bind_sensor(pb::BindSensorRequest {
-        position: pb::Position::TruckSpare as i32,
+        position: pb::Position::TruckRf as i32,
         sensor_id: "30:5D:BE:00:00:09".into(),
     })
     .await
     .unwrap();
     let s = next_status(&mut stream, |s| {
-        tyre(s, pb::Position::TruckSpare).sensor_id == "30:5D:BE:00:00:09"
+        tyre(s, pb::Position::TruckRf).sensor_id == "30:5D:BE:00:00:09" && s.heard.len() == 1
     })
     .await;
-    assert!(s.heard.is_empty());
+    assert_eq!(s.heard[0].sensor_id, "30:5D:BE:00:00:02");
 
     c.set_trailer_hitched(pb::SetTrailerHitchedRequest { hitched: false })
         .await
@@ -158,7 +155,7 @@ async fn status_binding_and_trailer_over_the_socket() {
     let saved: Bindings = load_bindings(&state).unwrap().unwrap();
     assert!(!saved.trailer_hitched);
     assert_eq!(
-        saved.sensor(tpms_core::Position::TruckSpare),
+        saved.sensor(tpms_core::Position::TruckRf),
         Some("30:5D:BE:00:00:09")
     );
 }

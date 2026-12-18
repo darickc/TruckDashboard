@@ -24,21 +24,24 @@ const Position$json = {
     {'1': 'POSITION_TRUCK_RF', '2': 2},
     {'1': 'POSITION_TRUCK_LR', '2': 3},
     {'1': 'POSITION_TRUCK_RR', '2': 4},
-    {'1': 'POSITION_TRUCK_SPARE', '2': 5},
     {'1': 'POSITION_TRAILER_FL', '2': 6},
     {'1': 'POSITION_TRAILER_FR', '2': 7},
     {'1': 'POSITION_TRAILER_RL', '2': 8},
     {'1': 'POSITION_TRAILER_RR', '2': 9},
   ],
+  '4': [
+    {'1': 5, '2': 5},
+  ],
+  '5': ['POSITION_TRUCK_SPARE'],
 };
 
 /// Descriptor for `Position`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List positionDescriptor = $convert.base64Decode(
     'CghQb3NpdGlvbhIYChRQT1NJVElPTl9VTlNQRUNJRklFRBAAEhUKEVBPU0lUSU9OX1RSVUNLX0'
     'xGEAESFQoRUE9TSVRJT05fVFJVQ0tfUkYQAhIVChFQT1NJVElPTl9UUlVDS19MUhADEhUKEVBP'
-    'U0lUSU9OX1RSVUNLX1JSEAQSGAoUUE9TSVRJT05fVFJVQ0tfU1BBUkUQBRIXChNQT1NJVElPTl'
-    '9UUkFJTEVSX0ZMEAYSFwoTUE9TSVRJT05fVFJBSUxFUl9GUhAHEhcKE1BPU0lUSU9OX1RSQUlM'
-    'RVJfUkwQCBIXChNQT1NJVElPTl9UUkFJTEVSX1JSEAk=');
+    'U0lUSU9OX1RSVUNLX1JSEAQSFwoTUE9TSVRJT05fVFJBSUxFUl9GTBAGEhcKE1BPU0lUSU9OX1'
+    'RSQUlMRVJfRlIQBxIXChNQT1NJVElPTl9UUkFJTEVSX1JMEAgSFwoTUE9TSVRJT05fVFJBSUxF'
+    'Ul9SUhAJIgQIBRAFKhRQT1NJVElPTl9UUlVDS19TUEFSRQ==');
 
 @$core.Deprecated('Use provenanceDescriptor instead')
 const Provenance$json = {
@@ -221,6 +224,18 @@ const HeardSensor$json = {
       '6': '.f250.tpms.v1.Reading',
       '10': 'reading'
     },
+    {
+      '1': 'fitted_age_ms',
+      '3': 4,
+      '4': 1,
+      '5': 4,
+      '9': 0,
+      '10': 'fittedAgeMs',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_fitted_age_ms'},
   ],
 };
 
@@ -228,7 +243,8 @@ const HeardSensor$json = {
 final $typed_data.Uint8List heardSensorDescriptor = $convert.base64Decode(
     'CgtIZWFyZFNlbnNvchIbCglzZW5zb3JfaWQYASABKAlSCHNlbnNvcklkEhQKBWxhYmVsGAIgAS'
     'gJUgVsYWJlbBIvCgdyZWFkaW5nGAMgASgLMhUuZjI1MC50cG1zLnYxLlJlYWRpbmdSB3JlYWRp'
-    'bmc=');
+    'bmcSJwoNZml0dGVkX2FnZV9tcxgEIAEoBEgAUgtmaXR0ZWRBZ2VNc4gBAUIQCg5fZml0dGVkX2'
+    'FnZV9tcw==');
 
 @$core.Deprecated('Use unsupportedSensorDescriptor instead')
 const UnsupportedSensor$json = {

@@ -1,6 +1,7 @@
 //! Made-up sensors for the Mac and the browser (`--simulate`), fed through
 //! the same decoder as the radio's: ITPMS (K) frames for the truck's four
-//! wheels and the trailer's four, one sensor on no wheel, and one device of
+//! wheels and the trailer's four, one sensor on no wheel that is screwed on
+//! after 20 s, and one device of
 //! the undecoded 0x0969 chip. Each sensor sends every few seconds (real
 //! ITPMS sensors: about every 5.5 minutes when steady, tpms_ble#27).
 
@@ -40,7 +41,8 @@ pub fn sensors() -> Vec<SimSensor> {
         s(6, Some(Position::TrailerFr), 49.5, -80),
         s(7, Some(Position::TrailerRl), 50.5, -83),
         s(8, Some(Position::TrailerRr), 50.0, -84),
-        s(9, None, 35.0, -88),
+        // Off a tyre for 20 s, then screwed onto one: "just fitted".
+        s(9, None, 60.0, -66),
     ]
 }
 
@@ -71,6 +73,7 @@ pub fn psi_at(scenario: &str, s: &SimSensor, t: Duration) -> Option<f64> {
         }
         // Goes quiet after a minute, so its age grows and it goes stale.
         ("quiet_sensor", Some(Position::TrailerFl)) if t > Duration::from_secs(60) => None,
+        (_, None) if t < Duration::from_secs(20) => Some(0.2),
         _ => Some(s.psi),
     }
 }

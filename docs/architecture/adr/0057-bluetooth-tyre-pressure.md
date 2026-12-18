@@ -57,8 +57,9 @@ its advertisements and isn't decoded.
    (ITPMS: the address in bytes 9–14), else from the Bluetooth address. A
    repeater relaying frames, or a sensor heard twice, updates the same
    sensor. A sensor is bound to a wheel position by that ID.
-6. **Positions:** truck LF, RF, LR, RR and spare, and trailer front-axle and
-   rear-axle left and right. The trailer is a profile the driver turns on and
+6. **Positions:** truck LF, RF, LR and RR, and trailer front-axle and
+   rear-axle left and right. The spare isn't monitored (owner, 2026-12-18:
+   "Don't include the spare in the display"). The trailer is a profile the driver turns on and
    off ("Trailer hitched"). Off, its tyres aren't shown or alerted on.
    Bindings and the trailer switch are saved by the service, in a JSON state
    file. They're set from the dashboard's Tyres screen.
