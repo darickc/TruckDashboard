@@ -1,8 +1,11 @@
 # Bluetooth tyre pressure (TPMS) for the truck and the trailer: research
 
-- **Status:** Research only (2026-12-17). Nothing bought, nothing tested. No ADR
-  yet: one gets written once the sensors are in hand and their broadcast is
-  captured (step 1 below).
+- **Status:** Research (2026-12-17). The software is built on simulated
+  sensors (2026-12-18, owner: "Start building"):
+  [ADR-0057](../architecture/adr/0057-bluetooth-tyre-pressure.md),
+  `crates/tpms`, `services/tpms` (`f250.tpms.v1`) and the dashboard's Tyres
+  screen, all `[SIM]`. Nothing bought yet and no sensor heard: steps 1–3
+  below still decide the chip, the formulas, the adapter and the repeater.
 - **Asked by:** the owner, about the Hyphoon kit with four external sensors
   (Amazon ASIN B0HHFK2BLL), for the truck and the trailer. On 2026-12-18 the
   owner proposed the [B-Qtech kit](#second-candidate-the-b-qtech-8-sensor-kit)
@@ -297,7 +300,8 @@ behind the rear seat or under the rear window.
 
 ## Proposed design (to confirm once the sensors are captured)
 
-Follows the existing rules. Nothing below is built.
+Follows the existing rules. Built in software on simulated sensors
+(ADR-0057, `[SIM]`); points 2 and 8's knob mark aren't.
 
 1. **A daemon, `services/tpms`**, beside `gps-clock` and `knob-link`, with
    the decoders in **`crates/tpms`** (ADR-0008). It listens on a configured
@@ -313,7 +317,7 @@ Follows the existing rules. Nothing below is built.
    the Pi over USB or Wi-Fi. That's another box to power and protect, so
    only if a measurement calls for it. It must never forward over CAN.
 3. **Sensors are bound by ID, in configuration:** truck LF, RF, LR, RR
-   (spare optional) and trailer positions, with the trailer as its own
+   (not the spare: owner, 2026-12-18) and trailer positions, with the trailer as its own
    profile that can be off (no trailer hitched). The ID is the Bluetooth
    address, or a sensor ID in the payload if the family rotates addresses
    (DJTPMS may; see the B-Qtech section). A sensor heard but not configured
@@ -365,8 +369,28 @@ the factory wheel sensors and not the trailer, so it doesn't replace this.
    the rear of the cab (USB adapter), driving, not only parked.
 3. **[BENCH] Coexistence:** scan continuously on the onboard radio while
    streaming A2DP and during a call; listen for dropouts and check Wi-Fi.
-4. Write the ADR (adapter, daemon, API, stale rules, active or passive
-   scanning), then `crates/tpms` with the captured frames as test vectors.
+4. ~~Write the ADR, then `crates/tpms`~~ Done on simulated sensors
+   (ADR-0057, 2026-12-18). With the kit: add the captured frames to
+   `crates/tpms`'s tests, fix a formula if a gauge disagrees, and log each
+   position checked against a gauge in
+   [VERIFICATION_LOG](../diagnostics/VERIFICATION_LOG.md) (then list it under
+   `verified` in the limits file).
+
+### Running it before the kit arrives
+
+- `make tpms TPMS_SCENARIO=fast_leak` runs the service with simulated
+  sensors; `make sim` runs it with the other services and the macOS
+  dashboard (Gauges › Tyres). Scenarios: `normal`, `slow_leak`,
+  `fast_leak`, `quiet_sensor`.
+- On the bench Pi with a USB adapter: `tpms --listen
+  unix:/run/f250-tpms/tpms.sock --adapter hci1` (or `hci0` to try the onboard
+  radio). Its log names every sensor heard, every frame rejected and why, and
+  any 0x0969 device, which answers step 1's first question. It isn't in the
+  AGL image yet (ADR-0057, "Not decided yet").
+- The owner's limits go in a JSON file passed with `--limits`; any field
+  left out keeps the example. Pressures in psi:
+  `{"truck_front": {"target_psi": 60}, "truck_rear": {"target_psi": 70},
+  "trailer": {"target_psi": 50}}` (example numbers, not the placard).
 
 ## Questions for the owner
 
@@ -377,5 +401,5 @@ the factory wheel sensors and not the trailer, so it doesn't replace this.
 | ~~Which app does the B-Qtech listing name, and does it confirm 0–200 psi with no separate display?~~ **ITPMS; 0–200 psi ±1.5; app only** (listing text, owner, 2026-12-18) | — |
 | Once the kit arrives: the repeater's supply voltage, current and fuse from its manual, and what its button does | The repeater's wiring write-up |
 | Metal or rubber valve stems on the truck and the trailer? Cap sensors add weight on the stem, and sellers commonly advise metal stems (U) | Installation |
-| Is the spare to be monitored? | Sensor count |
+| ~~Is the spare to be monitored?~~ **No** (owner, 2026-12-18) | — |
 | Do you want the phone app as well, or only the dashboard? | Nothing technical; both can listen at once if the sensors only advertise |

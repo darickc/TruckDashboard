@@ -700,6 +700,18 @@ each place's straight-line distance and direction from the truck (a dash without
 button, Home on a tinted card, an unnamed place as "Dropped pin", and Recent's count. Deployed to the bench Pi 2026-11-19, but
 the list not yet looked at on its panel (the places there may be the owner's own).
 
+Tyre pressure from Bluetooth sensors `[SIM]` ([ADR-0057](architecture/adr/0057-bluetooth-tyre-pressure.md), owner
+2026-12-18; research in [tpms-ble.md](hardware/tpms-ble.md)): `crates/tpms` decodes ITPMS (K), DJTPMS and "BR"
+advertisements (every formula `IMPORTED_UNVERIFIED`, tested against the frames the reverse-engineering projects
+published), binds sensors by their payload ID to the truck's four wheels (not the spare) and a 4-tyre trailer, and judges them against
+example limits (low, high, hot, fast leak, not heard, low battery). `services/tpms` listens through BlueZ (LE discovery on
+its own adapter, never connecting) and serves `f250.tpms.v1`; `--simulate` has leak and quiet-sensor scenarios
+(`make tpms`, part of `make sim`). The dashboard's Tyres screen opens from Gauges, laid out from a design review: the truck
+and trailer drawn from above with each wheel's card beside it, only problems coloured, ages always shown and stale hatched;
+the trailer switch on its panel; binding lists a sensor just screwed onto a valve first ("Just fitted", from its pressure
+jumping off zero). Alerts in the banner on every screen. The spare isn't monitored (owner). Not done: the B-Qtech kit's
+bench capture (which chip, the formulas, address stability, the repeater), the range test, the AGL recipe and unit.
+
 ## Phase 7 — Installation and reliability [HW] [HUMAN]
 
 - [~] 7.1 Wiring diagrams: drafted 2026-11-16, **none signed off** except the temporary DLC hookup.
