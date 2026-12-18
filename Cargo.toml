@@ -26,6 +26,7 @@ members = [
     "services/knob-link",
     "services/gps-clock",
     "services/network",
+    "services/tpms",
     "services/tts",
     "tools/obd-console",
     "tools/can-monitor",
