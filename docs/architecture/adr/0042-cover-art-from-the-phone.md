@@ -99,6 +99,16 @@ packages (`bluez5`, `bluez5-obex` 5.86-r0 RPMs):
    (the dashboard asks audio-manager). Added 2026-11-13 on the bench.
 8. **Off with `AUDIO_COVER_ART=0`**; the simulation has its own pictures (a
    made-up record per track, the third track none) and never starts obexd.
+9. **The phones' saved service records are forgotten before bluetoothd
+   starts** (`/opt/f250/libexec/bluetooth-fresh-records`, `ExecStartPre` in
+   `bluetooth.service.d/50-f250.conf`), so `ObexPort` comes from the record
+   the phone gives when it connects. A phone can move its cover art server to
+   another PSM and give its AVRCP record a new handle; BlueZ 5.86 kept the
+   old records beside the new one, and `ObexPort` stayed the old PSM, by then
+   the phone's message server ("OBEX Connect failed with 0x46"). Pairings are
+   in another file and stay. Not covered: a phone whose Bluetooth restarts
+   while the Pi is running may need the next start. Added 2026-12-24 on the
+   bench.
 
 ## Alternatives considered
 
@@ -116,11 +126,10 @@ packages (`bluez5`, `bluez5-obex` 5.86-r0 RPMs):
 - `--experimental` makes bluetoothd offer its other experimental D-Bus
   interfaces too. Nothing here uses them; it is one more thing to look at
   when BlueZ is upgraded.
-- **UNVERIFIED:** whether `ImgHandle` appears for the track already playing
-  when the session opens, or only from the next track: BlueZ reads a track's
-  attributes when the phone reports a change, and the handle exists only
-  while the session is open. If only from the next track, the first track
-  after connecting shows the note. Bench check 23.
+- The track already loaded when the session opens has no `ImgHandle`, and
+  Play and Pause don't bring one; it comes with the next track ([BENCH] with
+  the owner's Z Fold8, 2026-12-24). So the first track after connecting shows
+  the note, which for an audiobook can last a whole chapter. Not fixed.
 - The obexd unit's sandbox (`SystemCallFilter`, `RestrictAddressFamilies=AF_UNIX AF_BLUETOOTH`,
   no `PrivateNetwork`, because Bluetooth sockets work only in the host's
   network namespace) is UNVERIFIED on the Pi.

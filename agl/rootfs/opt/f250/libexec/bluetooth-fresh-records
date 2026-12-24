@@ -1,0 +1,34 @@
+#!/bin/sh
+# Forgets the service records BlueZ has saved for phones, before bluetoothd
+# starts (bluetooth.service.d/50-f250.conf), so it asks each phone again when
+# it connects (ADR-0042 decision 9).
+#
+# A phone can move its cover art server to another port (PSM) and give its
+# AVRCP target record a new handle. BlueZ 5.86 then keeps the old record
+# beside the new one and `ObexPort` stayed the old port, where the owner's
+# phone had its message server: "OBEX Connect failed with 0x46" (bench-log
+# 2026-12-24).
+#
+# Only devices with an AVRCP target record, and only [ServiceRecords]: the
+# pairing is in another file (<device>/info), which this never opens.
+#
+# usage: bluetooth-fresh-records [BlueZ's state directory]
+# Status: [BENCH] the same edit by hand, 2026-12-24; this script [SIM].
+set -eu
+umask 077
+dir="${1:-/var/lib/bluetooth}"
+
+# Attribute 0x0001 (service classes) = a sequence of the one UUID 0x110C.
+target=090001350319110C
+
+for f in "$dir"/*/cache/*; do
+    [ -f "$f" ] || continue
+    grep -qi "^0x[0-9A-F]*=.*$target" "$f" || continue
+    tmp="$f.f250-tmp"
+    if awk '/^\[/ { skip = ($0 == "[ServiceRecords]") } !skip' "$f" >"$tmp" && mv -f "$tmp" "$f"; then
+        echo "forgot the saved service records of ${f##*/}"
+    else
+        rm -f "$tmp"
+        echo "could not rewrite $f" >&2
+    fi
+done

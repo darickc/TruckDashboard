@@ -223,6 +223,22 @@ sed -i.bak 's/^DATA_DRIVE=1$/DATA_DRIVE=0/' "$R7/etc/default/f250"
 setup "$R7" >/dev/null 2>&1 || fail "apply (DATA_DRIVE back to 0) exited non-zero"
 check "off again: fstab as before"     "cmp -s '$T/fstab.orig' '$R7/etc/fstab'"
 
+echo "bluetooth-fresh-records (ADR-0042)"
+FR=agl/rootfs/opt/f250/libexec/bluetooth-fresh-records
+BC="$T/bluez/2C:00:00:00:00:01/cache"; mkdir -p "$BC" "$T/bluez/2C:00:00:00:00:01/AA"
+printf '[General]\nName=Phone\n\n' >"$T/fr-want"
+printf '[Endpoints]\n01=00:00\n' >>"$T/fr-want"
+printf '[General]\nName=Phone\n\n[ServiceRecords]\n0x00010052=350A090001350319110C09000D\n0x0001000F=350A090001350319110C09000D\n\n[Endpoints]\n01=00:00\n' >"$BC/AA"
+printf '[General]\nName=MX\n\n[ServiceRecords]\n0x00010001=350A0900013503191101\n' >"$BC/BB"
+printf '[LinkKey]\nKey=00\n' >"$T/bluez/2C:00:00:00:00:01/AA/info"
+cp "$BC/BB" "$T/fr-bb"; cp "$T/bluez/2C:00:00:00:00:01/AA/info" "$T/fr-info"
+if sh "$FR" "$T/bluez" >"$T/fr.out" 2>&1; then ok; else fail "bluetooth-fresh-records exited non-zero: $(cat "$T/fr.out")"; fi
+check "a phone's saved records are gone, the rest stays" "cmp -s '$BC/AA' '$T/fr-want'"
+check "a device that is no phone is left alone" "cmp -s '$BC/BB' '$T/fr-bb'"
+check "the pairing is left alone, no file left over" "cmp -s '$T/bluez/2C:00:00:00:00:01/AA/info' '$T/fr-info' && [[ \$(ls '$BC' | wc -l) -eq 2 ]]"
+check "nothing saved yet: exits 0" "sh $FR '$T/no-such-dir'"
+check "runs before bluetoothd, whose start doesn't depend on it" "grep -qx 'ExecStartPre=-/opt/f250/libexec/bluetooth-fresh-records' agl/rootfs/etc/systemd/system/bluetooth.service.d/50-f250.conf"
+
 echo "stage1-setup: Bluetooth (ADR-0023)"
 # rfkill switches as sysfs shows them: connman left both blocked.
 rfkill() {   # rfkill <root> <n> <type> <soft> <hard>

@@ -4478,3 +4478,45 @@ binary (`/opt/f250/bin/camera-manager`; the package's is kept in
 A `make update` or reflash puts the package's camera-manager back until the
 next `make agl-build` packages this one. Run 9's segments are left for
 retention.
+
+## 2026-12-24 — Cover art: "OBEX Connect failed with 0x46" was an old port (ADR-0042 decision 9) [BENCH]
+
+Media showed "Couldn't reach the phone's cover art: Failed: OBEX Connect
+failed with 0x46" with the owner's Z Fold8. mpris-proxy was still masked.
+
+- BlueZ's `ObexPort` was 4097 (0x1001). The phone's own records (sdptool)
+  had cover art on 0x1007 and its SMS/MMS server on 0x1001.
+- `CreateSession` by hand: PSM 0x1001 failed with 0x46, PSM 0x1007 opened.
+- BlueZ's cache for the phone (`/var/lib/bluetooth/<adapter>/cache/<phone>`)
+  held three AVRCP target records: handles 0x00010052 and 0x00010006 with
+  PSM 0x1001, then 0x0001000F with 0x1007.
+
+With bluetoothd stopped, `[ServiceRecords]` was removed from that file (the
+original is `/var/lib/bluetooth-cache-backup-20261224` on the Pi). After the
+start the phone reconnected by itself, still paired; the cache had one
+target record, `ObexPort` was 4103 (0x1007), and audio-manager logged "BIP
+session to … open".
+
+At first the paused track had no `ImgHandle` ("No picture for this track").
+A few minutes later it had one, still paused on the same track, and obexd
+had written the cover to `/run/f250-obex/cover-art`. What made the phone send
+the handle wasn't seen. The owner then changed books: a new handle, and the
+file held that book's cover (200x200 JPEG, looked at on the Mac). The Media
+screen itself wasn't looked at.
+
+`bluetooth-fresh-records` now does this before each bluetoothd start. The
+script ran on the Pi on a copy of the old file, under the Bluetooth unit's
+main sandbox settings.
+
+**Deployed**, only the script and the drop-in (also their copies in
+`/opt/f250/share/agl`), not `make deploy`: the Pi's other software is older
+than this checkout. The old cache file was put back while bluetoothd was
+stopped; on the start the script logged "forgot the saved service records",
+the phone reconnected, still paired, `ObexPort` was 4103 and the session
+opened.
+
+**The track already loaded when the session opens gets no picture.** It had
+no `ImgHandle` for 70 s, through Play and Pause (BlueZ read the track again
+each time, still without one). When the owner changed books the handle and
+the cover came within 5 s. So after each connection an audiobook can show
+the note until its next chapter. Not fixed.
